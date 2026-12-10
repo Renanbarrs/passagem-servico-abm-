@@ -1,0 +1,2473 @@
+{
+  "scenario_id": "demo-16-militares-10-dias",
+  "fixture": {
+    "path": "integration/fixtures/etapa-7-request-v2.json",
+    "sha256": "38c0b3ac67c4576023a42e5af1f7f029874c7fb2cfdedec9e19d9fc980956af3",
+    "bytes": 32831,
+    "schema_version": 2,
+    "members": 16,
+    "driver_qualified": 14,
+    "auxiliary_only": 2,
+    "period": {
+      "start_date": "2026-10-01",
+      "end_date": "2026-10-10"
+    },
+    "expectation_scale_Q": 1000000
+  },
+  "certification": {
+    "poc_l2": "FULLY_CERTIFIED_NUMERICALLY",
+    "L1_status": "FEASIBLE",
+    "last_certified_phase": 1,
+    "phase_statuses": {
+      "total_accumulated": "OPTIMAL",
+      "functions_accumulated": "FEASIBLE",
+      "total_weekly": "NOT_RUN",
+      "functions_weekly": "NOT_RUN",
+      "spacing": "NOT_RUN"
+    },
+    "J1_certified_scaled": 2000000,
+    "J1_certified": {
+      "numerator": 2,
+      "denominator": 1
+    },
+    "J2_candidate_scaled": 12328866,
+    "J2_candidate": {
+      "numerator": 6164433,
+      "denominator": 500000
+    },
+    "J2_certified": false,
+    "later_phases": "NOT_RUN"
+  },
+  "optimization_domains": {
+    "accumulated_variable_count": 48,
+    "before_sum_upper_bounds": 494000000,
+    "after_sum_upper_bounds": 152270272,
+    "reduction_fraction": {
+      "numerator": 5339527,
+      "denominator": 7718750
+    },
+    "before_max_upper_bound": 11000000,
+    "after_max_upper_bound": 4130454,
+    "common_gcd_for_integer_reduction": 1
+  },
+  "benchmarks": {
+    "before_optimization": [
+      {
+        "budget_seconds": 30.0,
+        "status": "FEASIBLE",
+        "wall_seconds": 30.039891800002806,
+        "J1_phase": {
+          "status": "OPTIMAL",
+          "wall_time_seconds": 0.14594970000000002,
+          "model_build_seconds": 0.030481200003123377,
+          "remaining_budget_seconds": 29.996730700000626,
+          "model_variables": 444,
+          "model_constraints": 689,
+          "solution_hint_variables": 0,
+          "duty_variables": 0,
+          "justice_deviation_variables": 144,
+          "spacing_pair_variables": 0,
+          "objective_expression_terms": 16,
+          "branches": 724,
+          "conflicts": 0,
+          "best_objective_bound": 2000000.0,
+          "candidate_objective": 2000000,
+          "certified_optimum": 2000000,
+          "absolute_gap": 0.0,
+          "relative_gap": 0.0
+        },
+        "J2_phase": {
+          "status": "FEASIBLE",
+          "wall_time_seconds": 29.8311701,
+          "model_build_seconds": 0.011273900003288873,
+          "remaining_budget_seconds": 29.829718400000274,
+          "model_variables": 444,
+          "model_constraints": 690,
+          "solution_hint_variables": 444,
+          "duty_variables": 0,
+          "justice_deviation_variables": 144,
+          "spacing_pair_variables": 0,
+          "objective_expression_terms": 32,
+          "branches": 162657,
+          "conflicts": 6694,
+          "best_objective_bound": 12053868.0,
+          "candidate_objective": 12328866,
+          "certified_optimum": null,
+          "absolute_gap": 274998.0,
+          "relative_gap": 0.02230521444551348
+        },
+        "last_certified_phase": 1
+      },
+      {
+        "budget_seconds": 60.0,
+        "status": "FEASIBLE",
+        "wall_seconds": 60.033194299998286,
+        "J1_phase": {
+          "status": "OPTIMAL",
+          "wall_time_seconds": 0.08619260000000001,
+          "model_build_seconds": 0.023295500002859626,
+          "remaining_budget_seconds": 59.99936380000145,
+          "model_variables": 444,
+          "model_constraints": 689,
+          "solution_hint_variables": 0,
+          "duty_variables": 0,
+          "justice_deviation_variables": 144,
+          "spacing_pair_variables": 0,
+          "objective_expression_terms": 16,
+          "branches": 724,
+          "conflicts": 0,
+          "best_objective_bound": 2000000.0,
+          "candidate_objective": 2000000,
+          "certified_optimum": 2000000,
+          "absolute_gap": 0.0,
+          "relative_gap": 0.0
+        },
+        "J2_phase": {
+          "status": "FEASIBLE",
+          "wall_time_seconds": 59.9029961,
+          "model_build_seconds": 0.009657200003857724,
+          "remaining_budget_seconds": 59.901174799997534,
+          "model_variables": 444,
+          "model_constraints": 690,
+          "solution_hint_variables": 444,
+          "duty_variables": 0,
+          "justice_deviation_variables": 144,
+          "spacing_pair_variables": 0,
+          "objective_expression_terms": 32,
+          "branches": 251357,
+          "conflicts": 14912,
+          "best_objective_bound": 12053868.0,
+          "candidate_objective": 12328866,
+          "certified_optimum": null,
+          "absolute_gap": 274998.0,
+          "relative_gap": 0.02230521444551348
+        },
+        "last_certified_phase": 1
+      },
+      {
+        "budget_seconds": 120.0,
+        "status": "FEASIBLE",
+        "wall_seconds": 120.03268290000415,
+        "J1_phase": {
+          "status": "OPTIMAL",
+          "wall_time_seconds": 0.0907743,
+          "model_build_seconds": 0.022591600005398504,
+          "remaining_budget_seconds": 119.9992518999934,
+          "model_variables": 444,
+          "model_constraints": 689,
+          "solution_hint_variables": 0,
+          "duty_variables": 0,
+          "justice_deviation_variables": 144,
+          "spacing_pair_variables": 0,
+          "objective_expression_terms": 16,
+          "branches": 724,
+          "conflicts": 0,
+          "best_objective_bound": 2000000.0,
+          "candidate_objective": 2000000,
+          "certified_optimum": 2000000,
+          "absolute_gap": 0.0,
+          "relative_gap": 0.0
+        },
+        "J2_phase": {
+          "status": "FEASIBLE",
+          "wall_time_seconds": 119.8975309,
+          "model_build_seconds": 0.011012800001481082,
+          "remaining_budget_seconds": 119.89513619999343,
+          "model_variables": 444,
+          "model_constraints": 690,
+          "solution_hint_variables": 444,
+          "duty_variables": 0,
+          "justice_deviation_variables": 144,
+          "spacing_pair_variables": 0,
+          "objective_expression_terms": 32,
+          "branches": 415757,
+          "conflicts": 33196,
+          "best_objective_bound": 12053868.0,
+          "candidate_objective": 12328866,
+          "certified_optimum": null,
+          "absolute_gap": 274998.0,
+          "relative_gap": 0.02230521444551348
+        },
+        "last_certified_phase": 1
+      }
+    ],
+    "after_optimization": [
+      {
+        "budget_seconds": 30.0,
+        "status": "FEASIBLE",
+        "wall_seconds": 30.03552469999704,
+        "J1_phase": {
+          "status": "OPTIMAL",
+          "wall_time_seconds": 0.0854073,
+          "model_build_seconds": 0.023822400005883537,
+          "remaining_budget_seconds": 29.999309900005755,
+          "model_variables": 444,
+          "model_constraints": 689,
+          "solution_hint_variables": 0,
+          "duty_variables": 0,
+          "justice_deviation_variables": 144,
+          "spacing_pair_variables": 0,
+          "objective_expression_terms": 16,
+          "branches": 724,
+          "conflicts": 0,
+          "best_objective_bound": 2000000.0,
+          "candidate_objective": 2000000,
+          "certified_optimum": 2000000,
+          "absolute_gap": 0.0,
+          "relative_gap": 0.0,
+          "accumulated_deviation_domain_upper_sum": 152270272,
+          "accumulated_deviation_domain_upper_max": 4130454,
+          "weekly_deviation_domain_upper_sum": 480000000,
+          "weekly_deviation_domain_upper_max": 6000000
+        },
+        "J2_phase": {
+          "status": "FEASIBLE",
+          "wall_time_seconds": 29.901682100000002,
+          "model_build_seconds": 0.009847799999988638,
+          "remaining_budget_seconds": 29.8992697000067,
+          "model_variables": 444,
+          "model_constraints": 690,
+          "solution_hint_variables": 444,
+          "duty_variables": 0,
+          "justice_deviation_variables": 144,
+          "spacing_pair_variables": 0,
+          "objective_expression_terms": 32,
+          "branches": 154510,
+          "conflicts": 7054,
+          "best_objective_bound": 12055080.0,
+          "candidate_objective": 12328866,
+          "certified_optimum": null,
+          "absolute_gap": 273786.0,
+          "relative_gap": 0.02220690856725996,
+          "accumulated_deviation_domain_upper_sum": 152270272,
+          "accumulated_deviation_domain_upper_max": 4130454,
+          "weekly_deviation_domain_upper_sum": 480000000,
+          "weekly_deviation_domain_upper_max": 6000000
+        },
+        "last_certified_phase": 1
+      },
+      {
+        "budget_seconds": 60.0,
+        "status": "FEASIBLE",
+        "wall_seconds": 60.034252400000696,
+        "J1_phase": {
+          "status": "OPTIMAL",
+          "wall_time_seconds": 0.0816627,
+          "model_build_seconds": 0.022559899996849708,
+          "remaining_budget_seconds": 59.99937399999908,
+          "model_variables": 444,
+          "model_constraints": 689,
+          "solution_hint_variables": 0,
+          "duty_variables": 0,
+          "justice_deviation_variables": 144,
+          "spacing_pair_variables": 0,
+          "objective_expression_terms": 16,
+          "branches": 724,
+          "conflicts": 0,
+          "best_objective_bound": 2000000.0,
+          "candidate_objective": 2000000,
+          "certified_optimum": 2000000,
+          "absolute_gap": 0.0,
+          "relative_gap": 0.0,
+          "accumulated_deviation_domain_upper_sum": 152270272,
+          "accumulated_deviation_domain_upper_max": 4130454,
+          "weekly_deviation_domain_upper_sum": 480000000,
+          "weekly_deviation_domain_upper_max": 6000000
+        },
+        "J2_phase": {
+          "status": "FEASIBLE",
+          "wall_time_seconds": 59.906060200000006,
+          "model_build_seconds": 0.009316499999840744,
+          "remaining_budget_seconds": 59.90453130000242,
+          "model_variables": 444,
+          "model_constraints": 690,
+          "solution_hint_variables": 444,
+          "duty_variables": 0,
+          "justice_deviation_variables": 144,
+          "spacing_pair_variables": 0,
+          "objective_expression_terms": 32,
+          "branches": 249332,
+          "conflicts": 15157,
+          "best_objective_bound": 12058214.0,
+          "candidate_objective": 12328866,
+          "certified_optimum": null,
+          "absolute_gap": 270652.0,
+          "relative_gap": 0.021952708383723207,
+          "accumulated_deviation_domain_upper_sum": 152270272,
+          "accumulated_deviation_domain_upper_max": 4130454,
+          "weekly_deviation_domain_upper_sum": 480000000,
+          "weekly_deviation_domain_upper_max": 6000000
+        },
+        "last_certified_phase": 1
+      },
+      {
+        "budget_seconds": 120.0,
+        "status": "FEASIBLE",
+        "wall_seconds": 120.03800990000309,
+        "J1_phase": {
+          "status": "OPTIMAL",
+          "wall_time_seconds": 0.0819203,
+          "model_build_seconds": 0.022729900003469083,
+          "remaining_budget_seconds": 119.99936319999688,
+          "model_variables": 444,
+          "model_constraints": 689,
+          "solution_hint_variables": 0,
+          "duty_variables": 0,
+          "justice_deviation_variables": 144,
+          "spacing_pair_variables": 0,
+          "objective_expression_terms": 16,
+          "branches": 724,
+          "conflicts": 0,
+          "best_objective_bound": 2000000.0,
+          "candidate_objective": 2000000,
+          "certified_optimum": 2000000,
+          "absolute_gap": 0.0,
+          "relative_gap": 0.0,
+          "accumulated_deviation_domain_upper_sum": 152270272,
+          "accumulated_deviation_domain_upper_max": 4130454,
+          "weekly_deviation_domain_upper_sum": 480000000,
+          "weekly_deviation_domain_upper_max": 6000000
+        },
+        "J2_phase": {
+          "status": "FEASIBLE",
+          "wall_time_seconds": 119.905499,
+          "model_build_seconds": 0.01095750000240514,
+          "remaining_budget_seconds": 119.9025690999988,
+          "model_variables": 444,
+          "model_constraints": 690,
+          "solution_hint_variables": 444,
+          "duty_variables": 0,
+          "justice_deviation_variables": 144,
+          "spacing_pair_variables": 0,
+          "objective_expression_terms": 32,
+          "branches": 446674,
+          "conflicts": 29045,
+          "best_objective_bound": 12059044.0,
+          "candidate_objective": 12328866,
+          "certified_optimum": null,
+          "absolute_gap": 269822.0,
+          "relative_gap": 0.021885386701420876,
+          "accumulated_deviation_domain_upper_sum": 152270272,
+          "accumulated_deviation_domain_upper_max": 4130454,
+          "weekly_deviation_domain_upper_sum": 480000000,
+          "weekly_deviation_domain_upper_max": 6000000
+        },
+        "last_certified_phase": 1
+      }
+    ],
+    "domain_comparison": {
+      "scope": "48 accumulated-deviation variables (16 members ? total/auxiliary/driver)",
+      "before": {
+        "upper_bound_sum": 494000000,
+        "upper_bound_max": 11000000,
+        "derivation": "original realized upper = historical credit + all 10 period dates"
+      },
+      "after": {
+        "upper_bound_sum": 152270272,
+        "upper_bound_max": 4130454,
+        "source": "CP-SAT proto domains after exact rest-compatible date bound"
+      },
+      "reduction_percent": 69.1761,
+      "gcd_for_common_integer_reduction": 1
+    }
+  },
+  "strict_improvement_search": {
+    "budget_seconds": 120,
+    "cutoff_j2_scaled_integer": 12328865,
+    "phase_status": "UNKNOWN",
+    "phase_result": {
+      "status": "UNKNOWN",
+      "wall_time_seconds": 119.90369980000001,
+      "model_build_seconds": 0.0019345000036992133,
+      "remaining_budget_seconds": 119.90151550000155,
+      "model_variables": 444,
+      "model_constraints": 690,
+      "solution_hint_variables": 0,
+      "duty_variables": 0,
+      "justice_deviation_variables": 144,
+      "accumulated_deviation_domain_upper_sum": 152270272,
+      "accumulated_deviation_domain_upper_max": 4130454,
+      "weekly_deviation_domain_upper_sum": 480000000,
+      "weekly_deviation_domain_upper_max": 6000000,
+      "spacing_pair_variables": 0,
+      "objective_expression_terms": 32,
+      "branches": 483366,
+      "conflicts": 52104,
+      "best_objective_bound": null,
+      "candidate_objective": null,
+      "certified_optimum": null,
+      "absolute_gap": null,
+      "relative_gap": null
+    },
+    "result_status": "FEASIBLE",
+    "found_better_schedule": false,
+    "proof_no_better_schedule": false,
+    "note": "UNKNOWN sem solu??o sob o cutoff ap?s 120 s; n?o demonstra inviabilidade. O fallback preservou a solu??o com J1 ?timo."
+  },
+  "per_member": [
+    {
+      "member_id": "A01",
+      "historical_credits_K": {
+        "auxiliary": 1,
+        "driver": 0,
+        "total": 1
+      },
+      "historical_expectations_B": {
+        "auxiliary": {
+          "numerator": 2,
+          "denominator": 1
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "total": {
+          "numerator": 2,
+          "denominator": 1
+        }
+      },
+      "new_expectations_E": {
+        "auxiliary": {
+          "numerator": 2069909,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "total": {
+          "numerator": 2069909,
+          "denominator": 1000000
+        }
+      },
+      "assigned_X": {
+        "auxiliary": 3,
+        "driver": 0,
+        "total": 3
+      },
+      "signed_cumulative_difference_K_plus_X_minus_B_plus_E": {
+        "auxiliary": {
+          "numerator": -69909,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "total": {
+          "numerator": -69909,
+          "denominator": 1000000
+        }
+      },
+      "absolute_cumulative_deviation": {
+        "auxiliary": {
+          "numerator": 69909,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "total": {
+          "numerator": 69909,
+          "denominator": 1000000
+        }
+      },
+      "objective_contribution": {
+        "J1": {
+          "numerator": 69909,
+          "denominator": 1000000
+        },
+        "J2": {
+          "numerator": 69909,
+          "denominator": 1000000
+        }
+      },
+      "eligible_dates_before_historical_rest": {
+        "auxiliary": 10,
+        "driver": 0
+      },
+      "eligible_dates_after_historical_rest": {
+        "auxiliary": 10,
+        "driver": 0
+      },
+      "dates_blocked_by_actual_rest": {
+        "auxiliary": [],
+        "driver": []
+      },
+      "historical_credit_records": [
+        {
+          "date": "2026-09-14",
+          "role": "auxiliary"
+        }
+      ],
+      "historical_actual_records": [
+        {
+          "date": "2026-09-23",
+          "role": "auxiliary"
+        }
+      ]
+    },
+    {
+      "member_id": "A02",
+      "historical_credits_K": {
+        "auxiliary": 1,
+        "driver": 0,
+        "total": 1
+      },
+      "historical_expectations_B": {
+        "auxiliary": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "total": {
+          "numerator": 1,
+          "denominator": 1
+        }
+      },
+      "new_expectations_E": {
+        "auxiliary": {
+          "numerator": 1083251,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "total": {
+          "numerator": 1083251,
+          "denominator": 1000000
+        }
+      },
+      "assigned_X": {
+        "auxiliary": 1,
+        "driver": 0,
+        "total": 1
+      },
+      "signed_cumulative_difference_K_plus_X_minus_B_plus_E": {
+        "auxiliary": {
+          "numerator": -83251,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "total": {
+          "numerator": -83251,
+          "denominator": 1000000
+        }
+      },
+      "absolute_cumulative_deviation": {
+        "auxiliary": {
+          "numerator": 83251,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "total": {
+          "numerator": 83251,
+          "denominator": 1000000
+        }
+      },
+      "objective_contribution": {
+        "J1": {
+          "numerator": 83251,
+          "denominator": 1000000
+        },
+        "J2": {
+          "numerator": 83251,
+          "denominator": 1000000
+        }
+      },
+      "eligible_dates_before_historical_rest": {
+        "auxiliary": 10,
+        "driver": 0
+      },
+      "eligible_dates_after_historical_rest": {
+        "auxiliary": 10,
+        "driver": 0
+      },
+      "dates_blocked_by_actual_rest": {
+        "auxiliary": [],
+        "driver": []
+      },
+      "historical_credit_records": [
+        {
+          "date": "2026-09-10",
+          "role": "auxiliary"
+        }
+      ],
+      "historical_actual_records": [
+        {
+          "date": "2026-09-14",
+          "role": "auxiliary"
+        }
+      ]
+    },
+    {
+      "member_id": "D01",
+      "historical_credits_K": {
+        "auxiliary": 0,
+        "driver": 1,
+        "total": 1
+      },
+      "historical_expectations_B": {
+        "auxiliary": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "driver": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "total": {
+          "numerator": 2,
+          "denominator": 1
+        }
+      },
+      "new_expectations_E": {
+        "auxiliary": {
+          "numerator": 1393957,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 736497,
+          "denominator": 1000000
+        },
+        "total": {
+          "numerator": 1065227,
+          "denominator": 500000
+        }
+      },
+      "assigned_X": {
+        "auxiliary": 2,
+        "driver": 1,
+        "total": 3
+      },
+      "signed_cumulative_difference_K_plus_X_minus_B_plus_E": {
+        "auxiliary": {
+          "numerator": -393957,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 263503,
+          "denominator": 1000000
+        },
+        "total": {
+          "numerator": -65227,
+          "denominator": 500000
+        }
+      },
+      "absolute_cumulative_deviation": {
+        "auxiliary": {
+          "numerator": 393957,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 263503,
+          "denominator": 1000000
+        },
+        "total": {
+          "numerator": 65227,
+          "denominator": 500000
+        }
+      },
+      "objective_contribution": {
+        "J1": {
+          "numerator": 65227,
+          "denominator": 500000
+        },
+        "J2": {
+          "numerator": 32873,
+          "denominator": 50000
+        }
+      },
+      "eligible_dates_before_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "eligible_dates_after_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "dates_blocked_by_actual_rest": {
+        "auxiliary": [],
+        "driver": []
+      },
+      "historical_credit_records": [
+        {
+          "date": "2026-09-27",
+          "role": "driver"
+        }
+      ],
+      "historical_actual_records": []
+    },
+    {
+      "member_id": "D02",
+      "historical_credits_K": {
+        "auxiliary": 1,
+        "driver": 0,
+        "total": 1
+      },
+      "historical_expectations_B": {
+        "auxiliary": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "total": {
+          "numerator": 1,
+          "denominator": 1
+        }
+      },
+      "new_expectations_E": {
+        "auxiliary": {
+          "numerator": 90773,
+          "denominator": 250000
+        },
+        "driver": {
+          "numerator": 645631,
+          "denominator": 1000000
+        },
+        "total": {
+          "numerator": 1008723,
+          "denominator": 1000000
+        }
+      },
+      "assigned_X": {
+        "auxiliary": 1,
+        "driver": 0,
+        "total": 1
+      },
+      "signed_cumulative_difference_K_plus_X_minus_B_plus_E": {
+        "auxiliary": {
+          "numerator": 159227,
+          "denominator": 250000
+        },
+        "driver": {
+          "numerator": -645631,
+          "denominator": 1000000
+        },
+        "total": {
+          "numerator": -8723,
+          "denominator": 1000000
+        }
+      },
+      "absolute_cumulative_deviation": {
+        "auxiliary": {
+          "numerator": 159227,
+          "denominator": 250000
+        },
+        "driver": {
+          "numerator": 645631,
+          "denominator": 1000000
+        },
+        "total": {
+          "numerator": 8723,
+          "denominator": 1000000
+        }
+      },
+      "objective_contribution": {
+        "J1": {
+          "numerator": 8723,
+          "denominator": 1000000
+        },
+        "J2": {
+          "numerator": 1282539,
+          "denominator": 1000000
+        }
+      },
+      "eligible_dates_before_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "eligible_dates_after_historical_rest": {
+        "auxiliary": 9,
+        "driver": 9
+      },
+      "dates_blocked_by_actual_rest": {
+        "auxiliary": [
+          "2026-10-01"
+        ],
+        "driver": [
+          "2026-10-01"
+        ]
+      },
+      "historical_credit_records": [
+        {
+          "date": "2026-09-23",
+          "role": "auxiliary"
+        }
+      ],
+      "historical_actual_records": [
+        {
+          "date": "2026-09-28",
+          "role": "driver"
+        }
+      ]
+    },
+    {
+      "member_id": "D03",
+      "historical_credits_K": {
+        "auxiliary": 0,
+        "driver": 0,
+        "total": 0
+      },
+      "historical_expectations_B": {
+        "auxiliary": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "total": {
+          "numerator": 0,
+          "denominator": 1
+        }
+      },
+      "new_expectations_E": {
+        "auxiliary": {
+          "numerator": 42417,
+          "denominator": 100000
+        },
+        "driver": {
+          "numerator": 359069,
+          "denominator": 500000
+        },
+        "total": {
+          "numerator": 285577,
+          "denominator": 250000
+        }
+      },
+      "assigned_X": {
+        "auxiliary": 1,
+        "driver": 0,
+        "total": 1
+      },
+      "signed_cumulative_difference_K_plus_X_minus_B_plus_E": {
+        "auxiliary": {
+          "numerator": 57583,
+          "denominator": 100000
+        },
+        "driver": {
+          "numerator": -359069,
+          "denominator": 500000
+        },
+        "total": {
+          "numerator": -35577,
+          "denominator": 250000
+        }
+      },
+      "absolute_cumulative_deviation": {
+        "auxiliary": {
+          "numerator": 57583,
+          "denominator": 100000
+        },
+        "driver": {
+          "numerator": 359069,
+          "denominator": 500000
+        },
+        "total": {
+          "numerator": 35577,
+          "denominator": 250000
+        }
+      },
+      "objective_contribution": {
+        "J1": {
+          "numerator": 35577,
+          "denominator": 250000
+        },
+        "J2": {
+          "numerator": 80873,
+          "denominator": 62500
+        }
+      },
+      "eligible_dates_before_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "eligible_dates_after_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "dates_blocked_by_actual_rest": {
+        "auxiliary": [],
+        "driver": []
+      },
+      "historical_credit_records": [],
+      "historical_actual_records": [
+        {
+          "date": "2026-09-10",
+          "role": "auxiliary"
+        }
+      ]
+    },
+    {
+      "member_id": "D04",
+      "historical_credits_K": {
+        "auxiliary": 0,
+        "driver": 1,
+        "total": 1
+      },
+      "historical_expectations_B": {
+        "auxiliary": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "driver": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "total": {
+          "numerator": 1,
+          "denominator": 1
+        }
+      },
+      "new_expectations_E": {
+        "auxiliary": {
+          "numerator": 53021,
+          "denominator": 125000
+        },
+        "driver": {
+          "numerator": 89767,
+          "denominator": 125000
+        },
+        "total": {
+          "numerator": 35697,
+          "denominator": 31250
+        }
+      },
+      "assigned_X": {
+        "auxiliary": 1,
+        "driver": 0,
+        "total": 1
+      },
+      "signed_cumulative_difference_K_plus_X_minus_B_plus_E": {
+        "auxiliary": {
+          "numerator": 71979,
+          "denominator": 125000
+        },
+        "driver": {
+          "numerator": -89767,
+          "denominator": 125000
+        },
+        "total": {
+          "numerator": -4447,
+          "denominator": 31250
+        }
+      },
+      "absolute_cumulative_deviation": {
+        "auxiliary": {
+          "numerator": 71979,
+          "denominator": 125000
+        },
+        "driver": {
+          "numerator": 89767,
+          "denominator": 125000
+        },
+        "total": {
+          "numerator": 4447,
+          "denominator": 31250
+        }
+      },
+      "objective_contribution": {
+        "J1": {
+          "numerator": 4447,
+          "denominator": 31250
+        },
+        "J2": {
+          "numerator": 80873,
+          "denominator": 62500
+        }
+      },
+      "eligible_dates_before_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "eligible_dates_after_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "dates_blocked_by_actual_rest": {
+        "auxiliary": [],
+        "driver": []
+      },
+      "historical_credit_records": [
+        {
+          "date": "2026-09-18",
+          "role": "driver"
+        }
+      ],
+      "historical_actual_records": [
+        {
+          "date": "2026-09-18",
+          "role": "driver"
+        }
+      ]
+    },
+    {
+      "member_id": "D05",
+      "historical_credits_K": {
+        "auxiliary": 0,
+        "driver": 1,
+        "total": 1
+      },
+      "historical_expectations_B": {
+        "auxiliary": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "driver": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "total": {
+          "numerator": 1,
+          "denominator": 1
+        }
+      },
+      "new_expectations_E": {
+        "auxiliary": {
+          "numerator": 424137,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 718169,
+          "denominator": 1000000
+        },
+        "total": {
+          "numerator": 571153,
+          "denominator": 500000
+        }
+      },
+      "assigned_X": {
+        "auxiliary": 0,
+        "driver": 1,
+        "total": 1
+      },
+      "signed_cumulative_difference_K_plus_X_minus_B_plus_E": {
+        "auxiliary": {
+          "numerator": -424137,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 281831,
+          "denominator": 1000000
+        },
+        "total": {
+          "numerator": -71153,
+          "denominator": 500000
+        }
+      },
+      "absolute_cumulative_deviation": {
+        "auxiliary": {
+          "numerator": 424137,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 281831,
+          "denominator": 1000000
+        },
+        "total": {
+          "numerator": 71153,
+          "denominator": 500000
+        }
+      },
+      "objective_contribution": {
+        "J1": {
+          "numerator": 71153,
+          "denominator": 500000
+        },
+        "J2": {
+          "numerator": 44123,
+          "denominator": 62500
+        }
+      },
+      "eligible_dates_before_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "eligible_dates_after_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "dates_blocked_by_actual_rest": {
+        "auxiliary": [],
+        "driver": []
+      },
+      "historical_credit_records": [
+        {
+          "date": "2026-09-06",
+          "role": "driver"
+        }
+      ],
+      "historical_actual_records": []
+    },
+    {
+      "member_id": "D06",
+      "historical_credits_K": {
+        "auxiliary": 0,
+        "driver": 0,
+        "total": 0
+      },
+      "historical_expectations_B": {
+        "auxiliary": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "total": {
+          "numerator": 0,
+          "denominator": 1
+        }
+      },
+      "new_expectations_E": {
+        "auxiliary": {
+          "numerator": 424149,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 718161,
+          "denominator": 1000000
+        },
+        "total": {
+          "numerator": 114231,
+          "denominator": 100000
+        }
+      },
+      "assigned_X": {
+        "auxiliary": 0,
+        "driver": 1,
+        "total": 1
+      },
+      "signed_cumulative_difference_K_plus_X_minus_B_plus_E": {
+        "auxiliary": {
+          "numerator": -424149,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 281839,
+          "denominator": 1000000
+        },
+        "total": {
+          "numerator": -14231,
+          "denominator": 100000
+        }
+      },
+      "absolute_cumulative_deviation": {
+        "auxiliary": {
+          "numerator": 424149,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 281839,
+          "denominator": 1000000
+        },
+        "total": {
+          "numerator": 14231,
+          "denominator": 100000
+        }
+      },
+      "objective_contribution": {
+        "J1": {
+          "numerator": 14231,
+          "denominator": 100000
+        },
+        "J2": {
+          "numerator": 176497,
+          "denominator": 250000
+        }
+      },
+      "eligible_dates_before_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "eligible_dates_after_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "dates_blocked_by_actual_rest": {
+        "auxiliary": [],
+        "driver": []
+      },
+      "historical_credit_records": [],
+      "historical_actual_records": [
+        {
+          "date": "2026-09-06",
+          "role": "driver"
+        }
+      ]
+    },
+    {
+      "member_id": "D07",
+      "historical_credits_K": {
+        "auxiliary": 0,
+        "driver": 0,
+        "total": 0
+      },
+      "historical_expectations_B": {
+        "auxiliary": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "total": {
+          "numerator": 0,
+          "denominator": 1
+        }
+      },
+      "new_expectations_E": {
+        "auxiliary": {
+          "numerator": 84829,
+          "denominator": 200000
+        },
+        "driver": {
+          "numerator": 359083,
+          "denominator": 500000
+        },
+        "total": {
+          "numerator": 1142311,
+          "denominator": 1000000
+        }
+      },
+      "assigned_X": {
+        "auxiliary": 0,
+        "driver": 1,
+        "total": 1
+      },
+      "signed_cumulative_difference_K_plus_X_minus_B_plus_E": {
+        "auxiliary": {
+          "numerator": -84829,
+          "denominator": 200000
+        },
+        "driver": {
+          "numerator": 140917,
+          "denominator": 500000
+        },
+        "total": {
+          "numerator": -142311,
+          "denominator": 1000000
+        }
+      },
+      "absolute_cumulative_deviation": {
+        "auxiliary": {
+          "numerator": 84829,
+          "denominator": 200000
+        },
+        "driver": {
+          "numerator": 140917,
+          "denominator": 500000
+        },
+        "total": {
+          "numerator": 142311,
+          "denominator": 1000000
+        }
+      },
+      "objective_contribution": {
+        "J1": {
+          "numerator": 142311,
+          "denominator": 1000000
+        },
+        "J2": {
+          "numerator": 705979,
+          "denominator": 1000000
+        }
+      },
+      "eligible_dates_before_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "eligible_dates_after_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "dates_blocked_by_actual_rest": {
+        "auxiliary": [],
+        "driver": []
+      },
+      "historical_credit_records": [],
+      "historical_actual_records": []
+    },
+    {
+      "member_id": "D08",
+      "historical_credits_K": {
+        "auxiliary": 1,
+        "driver": 0,
+        "total": 1
+      },
+      "historical_expectations_B": {
+        "auxiliary": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "total": {
+          "numerator": 1,
+          "denominator": 1
+        }
+      },
+      "new_expectations_E": {
+        "auxiliary": {
+          "numerator": 424153,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 718151,
+          "denominator": 1000000
+        },
+        "total": {
+          "numerator": 35697,
+          "denominator": 31250
+        }
+      },
+      "assigned_X": {
+        "auxiliary": 0,
+        "driver": 1,
+        "total": 1
+      },
+      "signed_cumulative_difference_K_plus_X_minus_B_plus_E": {
+        "auxiliary": {
+          "numerator": -424153,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 281849,
+          "denominator": 1000000
+        },
+        "total": {
+          "numerator": -4447,
+          "denominator": 31250
+        }
+      },
+      "absolute_cumulative_deviation": {
+        "auxiliary": {
+          "numerator": 424153,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 281849,
+          "denominator": 1000000
+        },
+        "total": {
+          "numerator": 4447,
+          "denominator": 31250
+        }
+      },
+      "objective_contribution": {
+        "J1": {
+          "numerator": 4447,
+          "denominator": 31250
+        },
+        "J2": {
+          "numerator": 353001,
+          "denominator": 500000
+        }
+      },
+      "eligible_dates_before_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "eligible_dates_after_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "dates_blocked_by_actual_rest": {
+        "auxiliary": [],
+        "driver": []
+      },
+      "historical_credit_records": [
+        {
+          "date": "2026-09-02",
+          "role": "auxiliary"
+        }
+      ],
+      "historical_actual_records": [
+        {
+          "date": "2026-09-02",
+          "role": "auxiliary"
+        }
+      ]
+    },
+    {
+      "member_id": "D09",
+      "historical_credits_K": {
+        "auxiliary": 0,
+        "driver": 0,
+        "total": 0
+      },
+      "historical_expectations_B": {
+        "auxiliary": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "total": {
+          "numerator": 0,
+          "denominator": 1
+        }
+      },
+      "new_expectations_E": {
+        "auxiliary": {
+          "numerator": 212079,
+          "denominator": 500000
+        },
+        "driver": {
+          "numerator": 718143,
+          "denominator": 1000000
+        },
+        "total": {
+          "numerator": 1142301,
+          "denominator": 1000000
+        }
+      },
+      "assigned_X": {
+        "auxiliary": 0,
+        "driver": 1,
+        "total": 1
+      },
+      "signed_cumulative_difference_K_plus_X_minus_B_plus_E": {
+        "auxiliary": {
+          "numerator": -212079,
+          "denominator": 500000
+        },
+        "driver": {
+          "numerator": 281857,
+          "denominator": 1000000
+        },
+        "total": {
+          "numerator": -142301,
+          "denominator": 1000000
+        }
+      },
+      "absolute_cumulative_deviation": {
+        "auxiliary": {
+          "numerator": 212079,
+          "denominator": 500000
+        },
+        "driver": {
+          "numerator": 281857,
+          "denominator": 1000000
+        },
+        "total": {
+          "numerator": 142301,
+          "denominator": 1000000
+        }
+      },
+      "objective_contribution": {
+        "J1": {
+          "numerator": 142301,
+          "denominator": 1000000
+        },
+        "J2": {
+          "numerator": 141203,
+          "denominator": 200000
+        }
+      },
+      "eligible_dates_before_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "eligible_dates_after_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "dates_blocked_by_actual_rest": {
+        "auxiliary": [],
+        "driver": []
+      },
+      "historical_credit_records": [],
+      "historical_actual_records": []
+    },
+    {
+      "member_id": "D10",
+      "historical_credits_K": {
+        "auxiliary": 0,
+        "driver": 0,
+        "total": 0
+      },
+      "historical_expectations_B": {
+        "auxiliary": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "total": {
+          "numerator": 0,
+          "denominator": 1
+        }
+      },
+      "new_expectations_E": {
+        "auxiliary": {
+          "numerator": 424173,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 718131,
+          "denominator": 1000000
+        },
+        "total": {
+          "numerator": 35697,
+          "denominator": 31250
+        }
+      },
+      "assigned_X": {
+        "auxiliary": 1,
+        "driver": 0,
+        "total": 1
+      },
+      "signed_cumulative_difference_K_plus_X_minus_B_plus_E": {
+        "auxiliary": {
+          "numerator": 575827,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": -718131,
+          "denominator": 1000000
+        },
+        "total": {
+          "numerator": -4447,
+          "denominator": 31250
+        }
+      },
+      "absolute_cumulative_deviation": {
+        "auxiliary": {
+          "numerator": 575827,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 718131,
+          "denominator": 1000000
+        },
+        "total": {
+          "numerator": 4447,
+          "denominator": 31250
+        }
+      },
+      "objective_contribution": {
+        "J1": {
+          "numerator": 4447,
+          "denominator": 31250
+        },
+        "J2": {
+          "numerator": 646979,
+          "denominator": 500000
+        }
+      },
+      "eligible_dates_before_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "eligible_dates_after_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "dates_blocked_by_actual_rest": {
+        "auxiliary": [],
+        "driver": []
+      },
+      "historical_credit_records": [],
+      "historical_actual_records": []
+    },
+    {
+      "member_id": "D11",
+      "historical_credits_K": {
+        "auxiliary": 0,
+        "driver": 0,
+        "total": 0
+      },
+      "historical_expectations_B": {
+        "auxiliary": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "total": {
+          "numerator": 0,
+          "denominator": 1
+        }
+      },
+      "new_expectations_E": {
+        "auxiliary": {
+          "numerator": 84829,
+          "denominator": 200000
+        },
+        "driver": {
+          "numerator": 718157,
+          "denominator": 1000000
+        },
+        "total": {
+          "numerator": 571151,
+          "denominator": 500000
+        }
+      },
+      "assigned_X": {
+        "auxiliary": 0,
+        "driver": 1,
+        "total": 1
+      },
+      "signed_cumulative_difference_K_plus_X_minus_B_plus_E": {
+        "auxiliary": {
+          "numerator": -84829,
+          "denominator": 200000
+        },
+        "driver": {
+          "numerator": 281843,
+          "denominator": 1000000
+        },
+        "total": {
+          "numerator": -71151,
+          "denominator": 500000
+        }
+      },
+      "absolute_cumulative_deviation": {
+        "auxiliary": {
+          "numerator": 84829,
+          "denominator": 200000
+        },
+        "driver": {
+          "numerator": 281843,
+          "denominator": 1000000
+        },
+        "total": {
+          "numerator": 71151,
+          "denominator": 500000
+        }
+      },
+      "objective_contribution": {
+        "J1": {
+          "numerator": 71151,
+          "denominator": 500000
+        },
+        "J2": {
+          "numerator": 176497,
+          "denominator": 250000
+        }
+      },
+      "eligible_dates_before_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "eligible_dates_after_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "dates_blocked_by_actual_rest": {
+        "auxiliary": [],
+        "driver": []
+      },
+      "historical_credit_records": [],
+      "historical_actual_records": []
+    },
+    {
+      "member_id": "D12",
+      "historical_credits_K": {
+        "auxiliary": 0,
+        "driver": 0,
+        "total": 0
+      },
+      "historical_expectations_B": {
+        "auxiliary": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "total": {
+          "numerator": 0,
+          "denominator": 1
+        }
+      },
+      "new_expectations_E": {
+        "auxiliary": {
+          "numerator": 212047,
+          "denominator": 500000
+        },
+        "driver": {
+          "numerator": 179553,
+          "denominator": 250000
+        },
+        "total": {
+          "numerator": 571153,
+          "denominator": 500000
+        }
+      },
+      "assigned_X": {
+        "auxiliary": 0,
+        "driver": 1,
+        "total": 1
+      },
+      "signed_cumulative_difference_K_plus_X_minus_B_plus_E": {
+        "auxiliary": {
+          "numerator": -212047,
+          "denominator": 500000
+        },
+        "driver": {
+          "numerator": 70447,
+          "denominator": 250000
+        },
+        "total": {
+          "numerator": -71153,
+          "denominator": 500000
+        }
+      },
+      "absolute_cumulative_deviation": {
+        "auxiliary": {
+          "numerator": 212047,
+          "denominator": 500000
+        },
+        "driver": {
+          "numerator": 70447,
+          "denominator": 250000
+        },
+        "total": {
+          "numerator": 71153,
+          "denominator": 500000
+        }
+      },
+      "objective_contribution": {
+        "J1": {
+          "numerator": 71153,
+          "denominator": 500000
+        },
+        "J2": {
+          "numerator": 352941,
+          "denominator": 500000
+        }
+      },
+      "eligible_dates_before_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "eligible_dates_after_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "dates_blocked_by_actual_rest": {
+        "auxiliary": [],
+        "driver": []
+      },
+      "historical_credit_records": [],
+      "historical_actual_records": []
+    },
+    {
+      "member_id": "D13",
+      "historical_credits_K": {
+        "auxiliary": 0,
+        "driver": 0,
+        "total": 0
+      },
+      "historical_expectations_B": {
+        "auxiliary": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "total": {
+          "numerator": 0,
+          "denominator": 1
+        }
+      },
+      "new_expectations_E": {
+        "auxiliary": {
+          "numerator": 424153,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 14363,
+          "denominator": 20000
+        },
+        "total": {
+          "numerator": 1142303,
+          "denominator": 1000000
+        }
+      },
+      "assigned_X": {
+        "auxiliary": 0,
+        "driver": 1,
+        "total": 1
+      },
+      "signed_cumulative_difference_K_plus_X_minus_B_plus_E": {
+        "auxiliary": {
+          "numerator": -424153,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 5637,
+          "denominator": 20000
+        },
+        "total": {
+          "numerator": -142303,
+          "denominator": 1000000
+        }
+      },
+      "absolute_cumulative_deviation": {
+        "auxiliary": {
+          "numerator": 424153,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 5637,
+          "denominator": 20000
+        },
+        "total": {
+          "numerator": 142303,
+          "denominator": 1000000
+        }
+      },
+      "objective_contribution": {
+        "J1": {
+          "numerator": 142303,
+          "denominator": 1000000
+        },
+        "J2": {
+          "numerator": 706003,
+          "denominator": 1000000
+        }
+      },
+      "eligible_dates_before_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "eligible_dates_after_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "dates_blocked_by_actual_rest": {
+        "auxiliary": [],
+        "driver": []
+      },
+      "historical_credit_records": [],
+      "historical_actual_records": []
+    },
+    {
+      "member_id": "D14",
+      "historical_credits_K": {
+        "auxiliary": 0,
+        "driver": 0,
+        "total": 0
+      },
+      "historical_expectations_B": {
+        "auxiliary": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "total": {
+          "numerator": 0,
+          "denominator": 1
+        }
+      },
+      "new_expectations_E": {
+        "auxiliary": {
+          "numerator": 212073,
+          "denominator": 500000
+        },
+        "driver": {
+          "numerator": 359079,
+          "denominator": 500000
+        },
+        "total": {
+          "numerator": 35697,
+          "denominator": 31250
+        }
+      },
+      "assigned_X": {
+        "auxiliary": 0,
+        "driver": 1,
+        "total": 1
+      },
+      "signed_cumulative_difference_K_plus_X_minus_B_plus_E": {
+        "auxiliary": {
+          "numerator": -212073,
+          "denominator": 500000
+        },
+        "driver": {
+          "numerator": 140921,
+          "denominator": 500000
+        },
+        "total": {
+          "numerator": -4447,
+          "denominator": 31250
+        }
+      },
+      "absolute_cumulative_deviation": {
+        "auxiliary": {
+          "numerator": 212073,
+          "denominator": 500000
+        },
+        "driver": {
+          "numerator": 140921,
+          "denominator": 500000
+        },
+        "total": {
+          "numerator": 4447,
+          "denominator": 31250
+        }
+      },
+      "objective_contribution": {
+        "J1": {
+          "numerator": 4447,
+          "denominator": 31250
+        },
+        "J2": {
+          "numerator": 176497,
+          "denominator": 250000
+        }
+      },
+      "eligible_dates_before_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "eligible_dates_after_historical_rest": {
+        "auxiliary": 10,
+        "driver": 10
+      },
+      "dates_blocked_by_actual_rest": {
+        "auxiliary": [],
+        "driver": []
+      },
+      "historical_credit_records": [],
+      "historical_actual_records": []
+    }
+  ],
+  "controlled_experiments": [
+    {
+      "label": "B_uniform_expectations",
+      "status": "OPTIMAL",
+      "phase_statuses": {
+        "total_accumulated": "OPTIMAL",
+        "functions_accumulated": "OPTIMAL",
+        "total_weekly": "OPTIMAL",
+        "functions_weekly": "OPTIMAL",
+        "spacing": "OPTIMAL"
+      },
+      "objective": {
+        "total": {
+          "numerator": 16619,
+          "denominator": 2730
+        },
+        "functions": {
+          "numerator": 18661,
+          "denominator": 1365
+        },
+        "weekly_total": {
+          "numerator": 2732,
+          "denominator": 195
+        },
+        "weekly_functions": {
+          "numerator": 35482,
+          "denominator": 1365
+        },
+        "spacing_penalty": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "J1_total_accumulated": {
+          "numerator": 16619,
+          "denominator": 2730
+        },
+        "J2_functions_accumulated": {
+          "numerator": 18661,
+          "denominator": 1365
+        },
+        "J3_total_weekly": {
+          "numerator": 2732,
+          "denominator": 195
+        },
+        "J4_functions_weekly": {
+          "numerator": 35482,
+          "denominator": 1365
+        },
+        "P8": {
+          "numerator": 1,
+          "denominator": 1
+        }
+      },
+      "J2_phase": {
+        "status": "OPTIMAL",
+        "candidate_objective": 298576,
+        "best_objective_bound": 298576.0,
+        "absolute_gap": 0.0,
+        "relative_gap": 0.0,
+        "wall_time_seconds": 0.14291990000000002,
+        "model_build_seconds": 0.011910200002603233,
+        "remaining_budget_seconds": 14.383013899998332,
+        "model_variables": 444,
+        "model_constraints": 690,
+        "branches": 1600,
+        "conflicts": 12,
+        "solution_hint_variables": 444,
+        "justice_deviation_variables": 144
+      },
+      "elapsed_wall_seconds": 11.348159499997564,
+      "error": null
+    },
+    {
+      "label": "C_zero_all_history_actual_also_removed",
+      "status": "FEASIBLE",
+      "phase_statuses": {
+        "total_accumulated": "FEASIBLE",
+        "functions_accumulated": "NOT_RUN",
+        "total_weekly": "NOT_RUN",
+        "functions_weekly": "NOT_RUN",
+        "spacing": "NOT_RUN"
+      },
+      "objective": {
+        "total": {
+          "numerator": 1715379,
+          "denominator": 500000
+        },
+        "functions": {
+          "numerator": 7082931,
+          "denominator": 500000
+        },
+        "weekly_total": {
+          "numerator": 7579499,
+          "denominator": 500000
+        },
+        "weekly_functions": {
+          "numerator": 484541,
+          "denominator": 20000
+        },
+        "spacing_penalty": {
+          "numerator": 11,
+          "denominator": 1
+        },
+        "J1_total_accumulated": {
+          "numerator": 1715379,
+          "denominator": 500000
+        },
+        "J2_functions_accumulated": {
+          "numerator": 7082931,
+          "denominator": 500000
+        },
+        "J3_total_weekly": {
+          "numerator": 7579499,
+          "denominator": 500000
+        },
+        "J4_functions_weekly": {
+          "numerator": 484541,
+          "denominator": 20000
+        },
+        "P8": {
+          "numerator": 11,
+          "denominator": 1
+        }
+      },
+      "J2_phase": null,
+      "elapsed_wall_seconds": 15.031947800001944,
+      "error": null
+    },
+    {
+      "label": "D_epigraph_abs_same_optimum",
+      "status": "FEASIBLE",
+      "phase_statuses": {
+        "total_accumulated": "OPTIMAL",
+        "functions_accumulated": "FEASIBLE",
+        "total_weekly": "NOT_RUN",
+        "functions_weekly": "NOT_RUN",
+        "spacing": "NOT_RUN"
+      },
+      "objective": {
+        "total": {
+          "numerator": 2,
+          "denominator": 1
+        },
+        "functions": {
+          "numerator": 6164477,
+          "denominator": 500000
+        },
+        "weekly_total": {
+          "numerator": 1904441,
+          "denominator": 125000
+        },
+        "weekly_functions": {
+          "numerator": 11440687,
+          "denominator": 500000
+        },
+        "spacing_penalty": {
+          "numerator": 16,
+          "denominator": 1
+        },
+        "J1_total_accumulated": {
+          "numerator": 2,
+          "denominator": 1
+        },
+        "J2_functions_accumulated": {
+          "numerator": 6164477,
+          "denominator": 500000
+        },
+        "J3_total_weekly": {
+          "numerator": 1904441,
+          "denominator": 125000
+        },
+        "J4_functions_weekly": {
+          "numerator": 11440687,
+          "denominator": 500000
+        },
+        "P8": {
+          "numerator": 16,
+          "denominator": 1
+        }
+      },
+      "J2_phase": {
+        "status": "FEASIBLE",
+        "candidate_objective": 12328954,
+        "best_objective_bound": 8192797.0,
+        "absolute_gap": 4136157.0,
+        "relative_gap": 0.33548320482013316,
+        "wall_time_seconds": 14.392930300000002,
+        "model_build_seconds": 0.009673699998529628,
+        "remaining_budget_seconds": 14.391789399996924,
+        "model_variables": 444,
+        "model_constraints": 834,
+        "branches": 235206,
+        "conflicts": 1006,
+        "solution_hint_variables": 444,
+        "justice_deviation_variables": 144
+      },
+      "elapsed_wall_seconds": 15.033879899994645,
+      "error": null
+    },
+    {
+      "label": "D_no_hints",
+      "status": "FEASIBLE",
+      "phase_statuses": {
+        "total_accumulated": "OPTIMAL",
+        "functions_accumulated": "FEASIBLE",
+        "total_weekly": "NOT_RUN",
+        "functions_weekly": "NOT_RUN",
+        "spacing": "NOT_RUN"
+      },
+      "objective": {
+        "total": {
+          "numerator": 2,
+          "denominator": 1
+        },
+        "functions": {
+          "numerator": 6164433,
+          "denominator": 500000
+        },
+        "weekly_total": {
+          "numerator": 1523527,
+          "denominator": 100000
+        },
+        "weekly_functions": {
+          "numerator": 11440841,
+          "denominator": 500000
+        },
+        "spacing_penalty": {
+          "numerator": 16,
+          "denominator": 1
+        },
+        "J1_total_accumulated": {
+          "numerator": 2,
+          "denominator": 1
+        },
+        "J2_functions_accumulated": {
+          "numerator": 6164433,
+          "denominator": 500000
+        },
+        "J3_total_weekly": {
+          "numerator": 1523527,
+          "denominator": 100000
+        },
+        "J4_functions_weekly": {
+          "numerator": 11440841,
+          "denominator": 500000
+        },
+        "P8": {
+          "numerator": 16,
+          "denominator": 1
+        }
+      },
+      "J2_phase": {
+        "status": "FEASIBLE",
+        "candidate_objective": 12328866,
+        "best_objective_bound": 12057272.0,
+        "absolute_gap": 271594.0,
+        "relative_gap": 0.022029114437613323,
+        "wall_time_seconds": 14.9101587,
+        "model_build_seconds": 0.002183500000683125,
+        "remaining_budget_seconds": 14.908708399998432,
+        "model_variables": 444,
+        "model_constraints": 690,
+        "branches": 83922,
+        "conflicts": 4625,
+        "solution_hint_variables": 0,
+        "justice_deviation_variables": 144
+      },
+      "elapsed_wall_seconds": 15.032403600001999,
+      "error": null
+    },
+    {
+      "label": "D_no_J1_lock_nonlex_control",
+      "status": "FEASIBLE",
+      "phase_statuses": {
+        "total_accumulated": "OPTIMAL",
+        "functions_accumulated": "FEASIBLE",
+        "total_weekly": "NOT_RUN",
+        "functions_weekly": "NOT_RUN",
+        "spacing": "NOT_RUN"
+      },
+      "objective": {
+        "total": {
+          "numerator": 1857699,
+          "denominator": 500000
+        },
+        "functions": {
+          "numerator": 6103367,
+          "denominator": 500000
+        },
+        "weekly_total": {
+          "numerator": 7618681,
+          "denominator": 500000
+        },
+        "weekly_functions": {
+          "numerator": 1194553,
+          "denominator": 50000
+        },
+        "spacing_penalty": {
+          "numerator": 17,
+          "denominator": 1
+        },
+        "J1_total_accumulated": {
+          "numerator": 1857699,
+          "denominator": 500000
+        },
+        "J2_functions_accumulated": {
+          "numerator": 6103367,
+          "denominator": 500000
+        },
+        "J3_total_weekly": {
+          "numerator": 7618681,
+          "denominator": 500000
+        },
+        "J4_functions_weekly": {
+          "numerator": 1194553,
+          "denominator": 50000
+        },
+        "P8": {
+          "numerator": 17,
+          "denominator": 1
+        }
+      },
+      "J2_phase": {
+        "status": "FEASIBLE",
+        "wall_time_seconds": 14.8348189,
+        "model_build_seconds": 0.010123799998837058,
+        "remaining_budget_seconds": 14.831731999998738,
+        "model_variables": 444,
+        "model_constraints": 689,
+        "solution_hint_variables": 444,
+        "duty_variables": 0,
+        "justice_deviation_variables": 144,
+        "accumulated_deviation_domain_upper_sum": 152270272,
+        "accumulated_deviation_domain_upper_max": 4130454,
+        "weekly_deviation_domain_upper_sum": 480000000,
+        "weekly_deviation_domain_upper_max": 6000000,
+        "spacing_pair_variables": 0,
+        "objective_expression_terms": 32,
+        "branches": 40444,
+        "conflicts": 7212,
+        "best_objective_bound": 11730084.0,
+        "candidate_objective": 12206734,
+        "certified_optimum": null,
+        "absolute_gap": 476650.0,
+        "relative_gap": 0.03904811884980864
+      },
+      "elapsed_wall_seconds": 15.046856100001605,
+      "error": null
+    }
+  ],
+  "variation_comparison": {
+    "before": {
+      "status": "FEASIBLE",
+      "last_certified_phase": 1,
+      "phase_statuses": {
+        "total_accumulated": "OPTIMAL",
+        "functions_accumulated": "FEASIBLE",
+        "total_weekly": "NOT_RUN",
+        "functions_weekly": "NOT_RUN",
+        "spacing": "NOT_RUN"
+      },
+      "J1": {
+        "numerator": 261309,
+        "denominator": 100000
+      },
+      "J2": {
+        "numerator": 1328247,
+        "denominator": 100000
+      },
+      "phase_results": {
+        "total_accumulated": {
+          "status": "OPTIMAL",
+          "wall_time_seconds": 0.1401686,
+          "model_build_seconds": 0.023467500002880115,
+          "remaining_budget_seconds": 29.99934199999916,
+          "model_variables": 460,
+          "model_constraints": 698,
+          "solution_hint_variables": 0,
+          "duty_variables": 0,
+          "justice_deviation_variables": 153,
+          "spacing_pair_variables": 0,
+          "objective_expression_terms": 17,
+          "branches": 759,
+          "conflicts": 0,
+          "best_objective_bound": 2613090.0,
+          "candidate_objective": 2613090,
+          "certified_optimum": 2613090,
+          "absolute_gap": 0.0,
+          "relative_gap": 0.0
+        },
+        "functions_accumulated": {
+          "status": "FEASIBLE",
+          "wall_time_seconds": 29.8472885,
+          "model_build_seconds": 0.010098300001118332,
+          "remaining_budget_seconds": 29.8453010000012,
+          "model_variables": 460,
+          "model_constraints": 699,
+          "solution_hint_variables": 460,
+          "duty_variables": 0,
+          "justice_deviation_variables": 153,
+          "spacing_pair_variables": 0,
+          "objective_expression_terms": 34,
+          "branches": 168693,
+          "conflicts": 8536,
+          "best_objective_bound": 13010916.0,
+          "candidate_objective": 13282470,
+          "certified_optimum": null,
+          "absolute_gap": 271554.0,
+          "relative_gap": 0.020444540812062817
+        }
+      }
+    },
+    "after": {
+      "status": "FEASIBLE",
+      "last_certified_phase": 1,
+      "phase_statuses": {
+        "total_accumulated": "OPTIMAL",
+        "functions_accumulated": "FEASIBLE",
+        "total_weekly": "NOT_RUN",
+        "functions_weekly": "NOT_RUN",
+        "spacing": "NOT_RUN"
+      },
+      "J1": {
+        "numerator": 261309,
+        "denominator": 100000
+      },
+      "J2": {
+        "numerator": 1328247,
+        "denominator": 100000
+      },
+      "phase_results": {
+        "total_accumulated": {
+          "status": "OPTIMAL",
+          "wall_time_seconds": 0.15187900000000001,
+          "model_build_seconds": 0.02397009999549482,
+          "remaining_budget_seconds": 29.99932400000398,
+          "model_variables": 460,
+          "model_constraints": 698,
+          "solution_hint_variables": 0,
+          "duty_variables": 0,
+          "justice_deviation_variables": 153,
+          "accumulated_deviation_domain_upper_sum": 158245540,
+          "accumulated_deviation_domain_upper_max": 4123604,
+          "weekly_deviation_domain_upper_sum": 510000000,
+          "weekly_deviation_domain_upper_max": 6000000,
+          "spacing_pair_variables": 0,
+          "objective_expression_terms": 17,
+          "branches": 759,
+          "conflicts": 0,
+          "best_objective_bound": 2613090.0,
+          "candidate_objective": 2613090,
+          "certified_optimum": 2613090,
+          "absolute_gap": 0.0,
+          "relative_gap": 0.0
+        },
+        "functions_accumulated": {
+          "status": "FEASIBLE",
+          "wall_time_seconds": 29.827497400000002,
+          "model_build_seconds": 0.013556600002630148,
+          "remaining_budget_seconds": 29.8259876000011,
+          "model_variables": 460,
+          "model_constraints": 699,
+          "solution_hint_variables": 460,
+          "duty_variables": 0,
+          "justice_deviation_variables": 153,
+          "accumulated_deviation_domain_upper_sum": 158245540,
+          "accumulated_deviation_domain_upper_max": 4123604,
+          "weekly_deviation_domain_upper_sum": 510000000,
+          "weekly_deviation_domain_upper_max": 6000000,
+          "spacing_pair_variables": 0,
+          "objective_expression_terms": 34,
+          "branches": 169674,
+          "conflicts": 8315,
+          "best_objective_bound": 13071796.0,
+          "candidate_objective": 13282470,
+          "certified_optimum": null,
+          "absolute_gap": 210674.0,
+          "relative_gap": 0.015861055963235754
+        }
+      },
+      "operational_validation": {
+        "valid": true,
+        "violations": []
+      }
+    }
+  },
+  "symmetry_breaking": {
+    "interchangeable_groups": [],
+    "decision": "not applied",
+    "reason": "nenhum par tem assinatura id?ntica em habilita??es, baseline, hist?rico credit/actual, disponibilidade e vetor completo de marginais."
+  },
+  "observed_distribution": {
+    "service_counts_by_member": {
+      "3": 2,
+      "1": 14
+    },
+    "three_service_members": [
+      "A01",
+      "D01"
+    ],
+    "note": "A distribui??o descreve a solu??o provis?ria encontrada; n?o afirma unicidade ou obrigatoriedade individual."
+  }
+}

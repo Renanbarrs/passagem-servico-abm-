@@ -1,4 +1,3 @@
-import { isRegisteredMilitaryName } from "@/data/participant-options";
 import { isQisWeekPeriod } from "@/lib/qis/date-utils";
 import { type QisContent, type QisSchedule } from "@/lib/qis/types";
 
@@ -12,6 +11,7 @@ export function validateQisForPublication(
   const responsibleError = validateQisResponsibleName(
     content.responsible,
     true,
+    content.responsibleId,
   );
   if (responsibleError) return responsibleError;
 
@@ -54,9 +54,10 @@ export function validateQisForPublication(
 export function validateQisResponsibleName(
   name: string,
   required = false,
+  personnelId?: string | null,
 ) {
-  if (!name.trim() && !required) return "";
-  if (!isRegisteredMilitaryName(name)) {
+  if (!required) return "";
+  if (!name.trim() || !personnelId) {
     return "Selecione um militar cadastrado como responsável pelo QIS.";
   }
   return "";

@@ -76,11 +76,28 @@ function isAnnouncement(value: unknown): value is Announcement {
     typeof value.title === "string" &&
     typeof value.body === "string" &&
     typeof value.author === "string" &&
+    isOptionalString(value.authorId) &&
+    isOptionalString(value.authorFullName) &&
+    isOptionalString(value.authorRank) &&
+    isOptionalCategory(value.authorCategory) &&
     typeof value.publishedAt === "string" &&
     typeof value.expiresAt === "string" &&
     typeof value.pinned === "boolean" &&
     typeof value.createdBy === "string" &&
     typeof value.attachmentName === "string"
+  );
+}
+
+function isOptionalString(value: unknown): boolean {
+  return value === undefined || value === null || typeof value === "string";
+}
+
+function isOptionalCategory(value: unknown): boolean {
+  return (
+    value === undefined ||
+    value === null ||
+    value === "officer" ||
+    value === "enlisted"
   );
 }
 

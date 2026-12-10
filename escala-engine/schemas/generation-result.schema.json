@@ -16,7 +16,7 @@
     "solver"
   ],
   "properties": {
-    "schema_version": { "const": 1 },
+    "schema_version": { "const": 2 },
     "status": {
       "enum": [
         "OPTIMAL",
@@ -58,11 +58,82 @@
     "fairness": { "type": "array", "items": { "type": "object" } },
     "objective": {
       "type": ["null", "object"],
-      "description": "J_total, J_funções e soma ponderada exata, expressos como frações."
+      "description": "Valores exatos das cinco fases lexicográficas e métricas de desvio, expressos como frações."
     },
     "diagnostics": { "type": "array", "items": { "type": "string" } },
     "warnings": { "type": "array", "items": { "type": "string" } },
-    "solver": { "type": "object" }
+    "solver": {
+      "type": "object",
+      "properties": {
+        "expectation_scale": { "type": "integer", "minimum": 1 },
+        "objective_scale": { "type": "integer", "minimum": 1 },
+        "max_time_seconds": { "type": "number", "exclusiveMinimum": 0 },
+        "num_search_workers": { "type": "integer", "minimum": 1 },
+        "random_seed": { "type": "integer" },
+        "wall_time_seconds": { "type": "number", "minimum": 0 },
+        "model_build_seconds": { "type": "number", "minimum": 0 },
+        "total_optimization_seconds": { "type": "number", "minimum": 0 },
+        "last_certified_phase": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "operational_mode": {
+          "enum": ["certified", "operational_provisional"]
+        },
+        "operational_time_seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "operational_heuristic_wall_time_seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "phase_statuses": {
+          "type": "object",
+          "required": [
+            "total_accumulated",
+            "functions_accumulated",
+            "total_weekly",
+            "functions_weekly",
+            "spacing"
+          ],
+          "properties": {
+            "total_accumulated": { "$ref": "#/$defs/phaseStatus" },
+            "functions_accumulated": { "$ref": "#/$defs/phaseStatus" },
+            "total_weekly": { "$ref": "#/$defs/phaseStatus" },
+            "functions_weekly": { "$ref": "#/$defs/phaseStatus" },
+            "spacing": { "$ref": "#/$defs/phaseStatus" }
+          }
+        },
+        "phase_results": {
+          "type": "object",
+          "properties": {
+            "total_accumulated": { "$ref": "#/$defs/phaseResult" },
+            "functions_accumulated": { "$ref": "#/$defs/phaseResult" },
+            "total_weekly": { "$ref": "#/$defs/phaseResult" },
+            "functions_weekly": { "$ref": "#/$defs/phaseResult" },
+            "spacing": { "$ref": "#/$defs/phaseResult" }
+          }
+        },
+        "heuristic_phase_statuses": {
+          "type": "object",
+          "properties": {
+            "total_accumulated": { "$ref": "#/$defs/phaseStatus" },
+            "functions_accumulated": { "$ref": "#/$defs/phaseStatus" },
+            "total_weekly": { "$ref": "#/$defs/phaseStatus" },
+            "functions_weekly": { "$ref": "#/$defs/phaseStatus" },
+            "spacing": { "$ref": "#/$defs/phaseStatus" }
+          }
+        },
+        "heuristic_phase_results": {
+          "type": "object",
+          "properties": {
+            "total_accumulated": { "$ref": "#/$defs/phaseResult" },
+            "functions_accumulated": { "$ref": "#/$defs/phaseResult" },
+            "total_weekly": { "$ref": "#/$defs/phaseResult" },
+            "functions_weekly": { "$ref": "#/$defs/phaseResult" },
+            "spacing": { "$ref": "#/$defs/phaseResult" }
+          }
+        }
+      }
+    }
   },
   "$defs": {
     "assignment": {
@@ -71,6 +142,63 @@
       "properties": {
         "member_id": { "type": "string" },
         "name": { "type": "string" }
+      }
+    },
+    "phaseStatus": {
+      "enum": [
+        "OPTIMAL",
+        "FEASIBLE",
+        "INFEASIBLE",
+        "UNKNOWN",
+        "MODEL_INVALID",
+        "NOT_RUN",
+        "HEURISTIC_OPTIMAL",
+        "HEURISTIC_FEASIBLE",
+        "HEURISTIC_UNKNOWN",
+        "HEURISTIC_INFEASIBLE",
+        "HEURISTIC_MODEL_INVALID",
+        "HEURISTIC_REJECTED"
+      ]
+    },
+    "phaseResult": {
+      "type": "object",
+      "required": [
+        "status",
+        "wall_time_seconds",
+        "branches",
+        "conflicts",
+        "best_objective_bound",
+        "candidate_objective",
+        "certified_optimum"
+      ],
+      "properties": {
+        "status": { "$ref": "#/$defs/phaseStatus" },
+        "wall_time_seconds": { "type": "number", "minimum": 0 },
+        "model_build_seconds": { "type": "number", "minimum": 0 },
+        "remaining_budget_seconds": { "type": "number", "minimum": 0 },
+        "phase_time_limit_seconds": { "type": "number", "minimum": 0 },
+        "model_variables": { "type": "integer", "minimum": 0 },
+        "model_constraints": { "type": "integer", "minimum": 0 },
+        "solution_hint_variables": { "type": "integer", "minimum": 0 },
+        "duty_variables": { "type": "integer", "minimum": 0 },
+        "justice_deviation_variables": { "type": "integer", "minimum": 0 },
+        "spacing_pair_variables": { "type": "integer", "minimum": 0 },
+        "objective_expression_terms": { "type": "integer", "minimum": 0 },
+        "branches": { "type": "integer", "minimum": 0 },
+        "conflicts": { "type": "integer", "minimum": 0 },
+        "best_objective_bound": { "type": ["number", "null"] },
+        "candidate_objective": { "type": ["integer", "null"] },
+        "certified_optimum": { "type": ["integer", "null"] },
+        "absolute_gap": { "type": ["number", "null"], "minimum": 0 },
+        "relative_gap": { "type": ["number", "null"], "minimum": 0 },
+        "execution_mode": { "enum": ["CERTIFIED", "HEURISTIC"] },
+        "optimality_scope": { "type": "string" },
+        "solver_status": { "type": "string" },
+        "final_schedule_objective": { "type": "integer" },
+        "prior_phase_objective_ceilings": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        }
       }
     }
   }

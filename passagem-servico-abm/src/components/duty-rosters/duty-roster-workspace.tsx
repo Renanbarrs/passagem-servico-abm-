@@ -1,21 +1,41 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import {
-  officerOptions,
-  personnelOptions,
-} from "@/data/participant-options";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import ParticipantSearch from "@/components/participant-search";
+import ScheduleGenerator from "@/components/duty-rosters/schedule-generator";
+import ContinuitySimulation from "@/components/duty-rosters/continuity-simulation";
+import SavedGenerations from "@/components/duty-rosters/saved-generations";
 import { LocalStorageDutyRosterRepository } from "@/lib/duty-rosters/repository";
 import type { DutyRoster } from "@/lib/duty-rosters/types";
+import { isUsableSimulationResult, type SimulationResult } from "@/lib/duty-rosters/simulation";
+import { validateDutyRosterParticipants } from "@/lib/duty-rosters/rules";
+import { usePersonnelOptions } from "@/lib/personnel/use-personnel-options";
+import { authClient } from "@/lib/auth-client";
+import {
+  hasPortalPermission,
+  portalPermissions,
+  portalRoleLabel,
+} from "@/lib/auth/permissions";
 
-type DemoRole = "user" | "admin";
 type RosterDraft = Omit<DutyRoster, "date" | "updatedAt">;
 
 const repository = new LocalStorageDutyRosterRepository();
 const emptyDraft: RosterDraft = {
   officerName: "",
+  officerId: null,
+  officerFullName: null,
+  officerRank: null,
+  officerCategory: null,
   auxiliaryName: "",
+  auxiliaryId: null,
+  auxiliaryFullName: null,
+  auxiliaryRank: null,
+  auxiliaryCategory: null,
   driverName: "",
+  driverId: null,
+  driverFullName: null,
+  driverRank: null,
+  driverCategory: null,
   notes: "",
 };
 const weekDays = [
@@ -35,13 +55,35 @@ export default function DutyRosterWorkspace() {
   const [monthDate, setMonthDate] = useState(() => {
     return new Date(2000, 0, 1);
   });
-  const [role, setRole] = useState<DemoRole>("user");
   const [draft, setDraft] = useState<RosterDraft>(emptyDraft);
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
+  const [simulationResult, setSimulationResult] =
+    useState<SimulationResult | null>(null);
+  const [savedRevision, setSavedRevision] = useState(0);
+  const { data: session } = authClient.useSession();
+  const canManageRoster = hasPortalPermission(
+    session?.user.role,
+    portalPermissions.dutyRoster.generate,
+  );
+  const officers = usePersonnelOptions({
+    date: selectedDate,
+    category: "officer",
+    availableOnDate: true,
+  });
+  const auxiliaries = usePersonnelOptions({
+    date: selectedDate,
+    eligibility: "auxiliary",
+    availableOnDate: true,
+  });
+  const drivers = usePersonnelOptions({
+    date: selectedDate,
+    eligibility: "driver",
+    availableOnDate: true,
+  });
 
   useEffect(() => {
     let active = true;
@@ -82,6 +124,22 @@ export default function DutyRosterWorkspace() {
     () => getCalendarDays(monthDate),
     [monthDate],
   );
+  const selectSimulationDate = useCallback((date: string) => {
+    const [year, month] = date.split("-").map(Number);
+    setMonthDate(new Date(year, month - 1, 1));
+    setSelectedDate(date);
+    setIsEditing(false);
+    setDraft({ ...emptyDraft });
+  }, []);
+  const simulationDays = simulationResult && isUsableSimulationResult(simulationResult)
+    ? simulationResult.days
+    : [];
+  const selectedSimulationDay = simulationDays.find(
+    (day) => day.date === selectedDate,
+  );
+  const refreshSavedGenerations = useCallback(() => {
+    setSavedRevision((revision) => revision + 1);
+  }, []);
 
   function chooseDate(date: string) {
     const [year, month] = date.split("-").map(Number);
@@ -114,8 +172,20 @@ export default function DutyRosterWorkspace() {
       selectedRoster
         ? {
             officerName: selectedRoster.officerName,
+            officerId: selectedRoster.officerId ?? null,
+            officerFullName: selectedRoster.officerFullName ?? null,
+            officerRank: selectedRoster.officerRank ?? null,
+            officerCategory: selectedRoster.officerCategory ?? null,
             auxiliaryName: selectedRoster.auxiliaryName,
+            auxiliaryId: selectedRoster.auxiliaryId ?? null,
+            auxiliaryFullName: selectedRoster.auxiliaryFullName ?? null,
+            auxiliaryRank: selectedRoster.auxiliaryRank ?? null,
+            auxiliaryCategory: selectedRoster.auxiliaryCategory ?? null,
             driverName: selectedRoster.driverName,
+            driverId: selectedRoster.driverId ?? null,
+            driverFullName: selectedRoster.driverFullName ?? null,
+            driverRank: selectedRoster.driverRank ?? null,
+            driverCategory: selectedRoster.driverCategory ?? null,
             notes: selectedRoster.notes,
           }
         : { ...emptyDraft },
@@ -126,6 +196,12 @@ export default function DutyRosterWorkspace() {
   }
 
   async function saveRoster() {
+    const participantError = validateDutyRosterParticipants(draft);
+    if (participantError) {
+      setError(participantError);
+      setFeedback("");
+      return;
+    }
     const hasAssignment = [
       draft.officerName,
       draft.auxiliaryName,
@@ -141,11 +217,78 @@ export default function DutyRosterWorkspace() {
       return;
     }
 
+    const participants = [
+      {
+        label: "Oficial de Dia",
+        name: draft.officerName,
+        id: draft.officerId,
+        oldName: selectedRoster?.officerName,
+        oldId: selectedRoster?.officerId ?? null,
+        options: officers,
+      },
+      {
+        label: "Auxiliar de Dia",
+        name: draft.auxiliaryName,
+        id: draft.auxiliaryId,
+        oldName: selectedRoster?.auxiliaryName,
+        oldId: selectedRoster?.auxiliaryId ?? null,
+        options: auxiliaries,
+      },
+      {
+        label: "Condutor",
+        name: draft.driverName,
+        id: draft.driverId,
+        oldName: selectedRoster?.driverName,
+        oldId: selectedRoster?.driverId ?? null,
+        options: drivers,
+      },
+    ];
+    for (const participant of participants) {
+      const retainedLegacySnapshot =
+        Boolean(selectedRoster) &&
+        !participant.id &&
+        !participant.oldId &&
+        participant.name === participant.oldName;
+      if (participant.name && !participant.id && !retainedLegacySnapshot) {
+        setError(`Selecione ${participant.label} no cadastro central; nomes digitados não são aceitos em novas designações.`);
+        setFeedback("");
+        return;
+      }
+      if (
+        participant.id &&
+        (participant.options.loading || participant.options.error)
+      ) {
+        setError(`Não foi possível validar ${participant.label} no cadastro central. Verifique a conexão com o banco.`);
+        setFeedback("");
+        return;
+      }
+      if (
+        participant.id &&
+        !participant.options.options.some(({ id }) => id === participant.id)
+      ) {
+        setError(`${participant.label} não está elegível ou disponível para a data selecionada.`);
+        setFeedback("");
+        return;
+      }
+    }
+
     const roster: DutyRoster = {
       date: selectedDate,
       officerName: draft.officerName.trim(),
+      officerId: draft.officerId,
+      officerFullName: draft.officerFullName,
+      officerRank: draft.officerRank,
+      officerCategory: draft.officerCategory,
       auxiliaryName: draft.auxiliaryName.trim(),
+      auxiliaryId: draft.auxiliaryId,
+      auxiliaryFullName: draft.auxiliaryFullName,
+      auxiliaryRank: draft.auxiliaryRank,
+      auxiliaryCategory: draft.auxiliaryCategory,
       driverName: draft.driverName.trim(),
+      driverId: draft.driverId,
+      driverFullName: draft.driverFullName,
+      driverRank: draft.driverRank,
+      driverCategory: draft.driverCategory,
       notes: draft.notes.trim(),
       updatedAt: new Date().toISOString(),
     };
@@ -195,44 +338,40 @@ export default function DutyRosterWorkspace() {
     }
   }
 
-  function changeRole(nextRole: DemoRole) {
-    setRole(nextRole);
-    setIsEditing(false);
-    setError("");
-    setFeedback("");
-  }
-
   return (
     <div className="space-y-5">
       <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
         <p className="text-sm font-bold text-amber-950">
-          Protótipo local — sem autenticação ou controle real de acesso
+          Conta autenticada: {session?.user.name ?? "validando"} ·{" "}
+          {portalRoleLabel(session?.user.role)}
         </p>
         <p className="mt-1 text-sm leading-6 text-amber-900">
-          As designações ficam apenas neste navegador. A alternância de perfil
-          é uma simulação e não protege a edição; use somente dados fictícios.
+          O servidor verifica permissões em cada operação. Designações manuais
+          ficam neste navegador; gerações salvas são rascunhos fictícios no
+          PostgreSQL local, sem publicação ou contabilização oficial.
         </p>
-        <fieldset className="mt-4">
-          <legend className="text-xs font-bold uppercase tracking-wide text-amber-950">
-            Simulação de perfil
-          </legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <RoleOption
-              checked={role === "user"}
-              label="Usuário da ABM — consulta"
-              onChange={() => changeRole("user")}
-            />
-            <RoleOption
-              checked={role === "admin"}
-              label="Administrador — demonstração"
-              onChange={() => changeRole("admin")}
-            />
-          </div>
-        </fieldset>
       </section>
 
       {error ? <Message kind="error">{error}</Message> : null}
       {feedback ? <Message kind="success">{feedback}</Message> : null}
+
+      {canManageRoster ? (
+        <>
+          <ContinuitySimulation onSaved={refreshSavedGenerations} />
+          <ScheduleGenerator
+            onResult={setSimulationResult}
+            onSelectDate={selectSimulationDate}
+            onSaved={refreshSavedGenerations}
+          />
+        </>
+      ) : (
+        <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
+          Sua conta tem permissão de consulta. Geração e revisão ficam
+          disponíveis para os perfis autorizados.
+        </p>
+      )}
+
+      <SavedGenerations revision={savedRevision} />
 
       {loading ? (
         <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600">
@@ -286,13 +425,15 @@ export default function DutyRosterWorkspace() {
                 const isToday = dateValue === todayDate;
                 const hasRoster = rosters.some(
                   (roster) => roster.date === dateValue,
+                ) || Boolean(
+                  simulationDays.some((day) => day.date === dateValue),
                 );
 
                 return (
                   <button
                     aria-current={isToday ? "date" : undefined}
                     aria-label={`${date.getDate()} de ${formatMonth(date)}${
-                      hasRoster ? ", com designação" : ""
+                      hasRoster ? ", com designação ou simulação" : ""
                     }`}
                     aria-pressed={isSelected}
                     className={`relative grid min-h-11 place-items-center rounded-lg text-sm font-semibold transition focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500 ${
@@ -324,7 +465,7 @@ export default function DutyRosterWorkspace() {
                 aria-hidden="true"
                 className="size-2 rounded-full bg-[#356cf0]"
               />
-              Data com designação cadastrada
+              Data com designação manual ou resultado experimental
             </div>
           </section>
 
@@ -344,7 +485,7 @@ export default function DutyRosterWorkspace() {
                   {formatDate(selectedDate)}
                 </h2>
               </div>
-              {role === "admin" && !isEditing ? (
+              {canManageRoster && !isEditing ? (
                 <button
                   className="min-h-10 rounded-lg bg-[#356cf0] px-3 text-xs font-bold text-white hover:bg-[#245bde] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
                   onClick={beginEditing}
@@ -355,7 +496,7 @@ export default function DutyRosterWorkspace() {
               ) : null}
             </div>
 
-            {isEditing && role === "admin" ? (
+            {isEditing && canManageRoster ? (
               <RosterEditor
                 draft={draft}
                 onChange={setDraft}
@@ -364,6 +505,8 @@ export default function DutyRosterWorkspace() {
                 onSave={saveRoster}
                 saving={saving}
                 hasExistingRoster={Boolean(selectedRoster)}
+                selectedDate={selectedDate}
+                optionLists={{ officers, auxiliaries, drivers }}
               />
             ) : selectedRoster ? (
               <RosterDetails roster={selectedRoster} />
@@ -373,12 +516,31 @@ export default function DutyRosterWorkspace() {
                   Nenhuma designação cadastrada para esta data.
                 </p>
                 <p className="mt-1 text-xs leading-5 text-slate-500">
-                  {role === "admin"
+                  {canManageRoster
                     ? "Use “Cadastrar designação” para adicionar os dados fictícios."
                     : "Se necessário, informe os participantes manualmente na Passagem de Serviço."}
                 </p>
               </div>
             )}
+            {selectedSimulationDay ? (
+              <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-4">
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-blue-800">
+                  Resultado experimental do motor Python
+                </p>
+                <p className="mt-2 text-sm font-semibold text-slate-800">
+                  Auxiliar: {selectedSimulationDay.auxiliary.name} ·{" "}
+                  {selectedSimulationDay.auxiliary.rank}
+                </p>
+                <p className="mt-1 text-sm font-semibold text-slate-800">
+                  Condutor: {selectedSimulationDay.driver.name} ·{" "}
+                  {selectedSimulationDay.driver.rank}
+                </p>
+                <p className="mt-2 text-xs text-blue-900">
+                  Simulação local não persistida; não representa serviço
+                  executado nem escala publicada.
+                </p>
+              </div>
+            ) : null}
           </section>
         </div>
       )}
@@ -389,6 +551,8 @@ export default function DutyRosterWorkspace() {
 function RosterEditor({
   draft,
   hasExistingRoster,
+  optionLists,
+  selectedDate,
   onCancel,
   onChange,
   onRemove,
@@ -397,6 +561,12 @@ function RosterEditor({
 }: {
   draft: RosterDraft;
   hasExistingRoster: boolean;
+  selectedDate: string;
+  optionLists: {
+    officers: ReturnType<typeof usePersonnelOptions>;
+    auxiliaries: ReturnType<typeof usePersonnelOptions>;
+    drivers: ReturnType<typeof usePersonnelOptions>;
+  };
   onCancel: () => void;
   onChange: (draft: RosterDraft) => void;
   onRemove: () => void;
@@ -405,28 +575,75 @@ function RosterEditor({
 }) {
   return (
     <div className="mt-5 space-y-4">
-      <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950">
-        Use apenas participantes fictícios. Os campos são sugestões e podem
-        ser ajustados na Passagem de Serviço.
+      <p className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs leading-5 text-blue-950">
+        Selecione participantes ativos e elegíveis no cadastro central para {selectedDate}. Registros antigos permanecem como snapshots sem vínculo automático.
       </p>
-      <SelectField
+      <ParticipantSearch
+        hint="Somente Oficiais ativos e disponíveis na data."
+        id="roster-officer"
         label="Oficial de Dia"
-        onChange={(officerName) => onChange({ ...draft, officerName })}
-        options={officerOptions.map((option) => option.name)}
+        onChange={(officerName, officerId, selected) =>
+          onChange({
+            ...draft,
+            officerName,
+            officerId,
+            officerFullName: selected?.fullName ?? null,
+            officerRank: selected?.rank ?? null,
+            officerCategory: selected?.category ?? null,
+          })
+        }
+        options={optionLists.officers.options}
+        selectedId={draft.officerId}
+        selectionRequired
         value={draft.officerName}
       />
-      <SelectField
+      <ParticipantSearch
+        hint="Militares com habilitação válida para Auxiliar e disponíveis na data."
+        id="roster-auxiliary"
         label="Auxiliar de Dia"
-        onChange={(auxiliaryName) => onChange({ ...draft, auxiliaryName })}
-        options={personnelOptions.map((option) => option.name)}
+        onChange={(auxiliaryName, auxiliaryId, selected) =>
+          onChange({
+            ...draft,
+            auxiliaryName,
+            auxiliaryId,
+            auxiliaryFullName: selected?.fullName ?? null,
+            auxiliaryRank: selected?.rank ?? null,
+            auxiliaryCategory: selected?.category ?? null,
+          })
+        }
+        options={optionLists.auxiliaries.options}
+        selectedId={draft.auxiliaryId}
+        selectionRequired
         value={draft.auxiliaryName}
       />
-      <SelectField
+      <ParticipantSearch
+        hint="Militares com habilitação válida para Condutor e disponíveis na data."
+        id="roster-driver"
         label="Condutor"
-        onChange={(driverName) => onChange({ ...draft, driverName })}
-        options={personnelOptions.map((option) => option.name)}
+        onChange={(driverName, driverId, selected) =>
+          onChange({
+            ...draft,
+            driverName,
+            driverId,
+            driverFullName: selected?.fullName ?? null,
+            driverRank: selected?.rank ?? null,
+            driverCategory: selected?.category ?? null,
+          })
+        }
+        options={optionLists.drivers.options}
+        selectedId={draft.driverId}
+        selectionRequired
         value={draft.driverName}
       />
+      {Object.values(optionLists).some(({ error }) => error) ? (
+        <p className="text-xs font-medium text-red-700" role="alert">
+          Não foi possível consultar o cadastro central. A lista vazia não significa que não existam militares; verifique a conexão com o banco.
+        </p>
+      ) : Object.values(optionLists).some(({ loading }) => loading) ? (
+        <p className="text-xs text-slate-600" role="status">
+          Consultando militares elegíveis...
+        </p>
+      ) : null}
       <label className="block text-xs font-semibold text-slate-700">
         Observações
         <textarea
@@ -468,50 +685,29 @@ function RosterEditor({
   );
 }
 
-function SelectField({
-  label,
-  onChange,
-  options,
-  value,
-}: {
-  label: string;
-  onChange: (value: string) => void;
-  options: string[];
-  value: string;
-}) {
-  return (
-    <label className="block text-xs font-semibold text-slate-700">
-      {label}
-      <select
-        className="mt-1.5 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
-        onChange={(event) => onChange(event.target.value)}
-        value={value}
-      >
-        <option value="">Não designado</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 function RosterDetails({ roster }: { roster: DutyRoster }) {
   const details = [
-    ["Oficial de Dia", roster.officerName],
-    ["Auxiliar de Dia", roster.auxiliaryName],
-    ["Condutor", roster.driverName],
+    ["Oficial de Dia", roster.officerName, roster.officerId, roster.officerFullName, roster.officerRank, roster.officerCategory],
+    ["Auxiliar de Dia", roster.auxiliaryName, roster.auxiliaryId, roster.auxiliaryFullName, roster.auxiliaryRank, roster.auxiliaryCategory],
+    ["Condutor", roster.driverName, roster.driverId, roster.driverFullName, roster.driverRank, roster.driverCategory],
   ];
 
   return (
     <dl className="mt-5 divide-y divide-slate-100">
-      {details.map(([label, value]) => (
+      {details.map(([label, value, id, fullName, rank, category]) => (
         <div className="grid gap-1 py-3 sm:grid-cols-[140px_1fr]" key={label}>
           <dt className="text-xs font-semibold text-slate-500">{label}</dt>
           <dd className="text-sm font-medium text-slate-900">
             {value || "Não designado"}
+            {id ? (
+              <span className="mt-1 block text-xs font-normal text-slate-500">
+                {rank} · {category === "officer" ? "Oficial" : "Praça"} · {fullName}
+              </span>
+            ) : value ? (
+              <span className="mt-1 block text-xs font-normal text-amber-800">
+                Snapshot local antigo, sem vínculo ao cadastro central.
+              </span>
+            ) : null}
           </dd>
         </div>
       ))}
@@ -524,29 +720,6 @@ function RosterDetails({ roster }: { roster: DutyRoster }) {
         </div>
       ) : null}
     </dl>
-  );
-}
-
-function RoleOption({
-  checked,
-  label,
-  onChange,
-}: {
-  checked: boolean;
-  label: string;
-  onChange: () => void;
-}) {
-  return (
-    <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-amber-300 bg-white px-3 text-xs font-semibold text-slate-800 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue-500">
-      <input
-        checked={checked}
-        className="accent-[#356cf0]"
-        name="roster-demo-role"
-        onChange={onChange}
-        type="radio"
-      />
-      {label}
-    </label>
   );
 }
 

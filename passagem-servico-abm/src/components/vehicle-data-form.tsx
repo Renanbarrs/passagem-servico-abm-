@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { parseNonNegativeSafeInteger } from "@/lib/passage/validation";
 
 export type VehicleStatus = "Operacional" | "Baixada";
@@ -51,6 +51,13 @@ export const initialVehicleData: Record<VehicleId, VehicleData> = {
     notes: "",
   },
 };
+
+export function createInitialVehicleData(): Record<VehicleId, VehicleData> {
+  return {
+    "APS-112": { ...initialVehicleData["APS-112"] },
+    "AR-99": { ...initialVehicleData["AR-99"] },
+  };
+}
 
 const inputClassName =
   "mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-[#b82029] focus:ring-4 focus:ring-[#b82029]/10";
@@ -122,17 +129,26 @@ type VehicleDataFormProps = {
   onBack: () => void;
   onContinue: (data: Record<VehicleId, VehicleData>) => void;
   onEdit: () => void;
+  initialValue?: Record<VehicleId, VehicleData>;
+  onDraftChange: (data: Record<VehicleId, VehicleData>) => void;
 };
 
 export default function VehicleDataForm({
   onBack,
   onContinue,
   onEdit,
+  initialValue,
+  onDraftChange,
 }: VehicleDataFormProps) {
-  const [data, setData] =
-    useState<Record<VehicleId, VehicleData>>(initialVehicleData);
+  const [data, setData] = useState<Record<VehicleId, VehicleData>>(
+    () => initialValue ?? createInitialVehicleData(),
+  );
   const [errors, setErrors] = useState<FormErrors>({});
   const [success, setSuccess] = useState(false);
+
+  useEffect(() => {
+    onDraftChange(data);
+  }, [data, onDraftChange]);
 
   function updateVehicle(
     id: VehicleId,
@@ -171,7 +187,7 @@ export default function VehicleDataForm({
 
   function handleReset() {
     onEdit();
-    setData(initialVehicleData);
+    setData(createInitialVehicleData());
     setErrors({});
     setSuccess(false);
   }
@@ -452,7 +468,7 @@ export default function VehicleDataForm({
           className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
           role="status"
         >
-          Dados das viaturas validados neste navegador. Nada foi salvo.
+          Dados das viaturas validados. Use “Salvar rascunho” para persistir as etapas preenchidas.
         </div>
       ) : null}
 

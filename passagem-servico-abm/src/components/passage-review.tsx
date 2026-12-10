@@ -313,8 +313,8 @@ export default function PassageReview({
           <p className="mt-1 text-sm leading-6">
             As etapas obrigatórias foram preenchidas. Revise o resumo abaixo.
             {isFinalized
-              ? " Esta conclusão é apenas demonstrativa; os dados não foram salvos."
-              : " A passagem ainda não foi concluída nem salva."}
+              ? " A conclusão demonstrativa não altera o rascunho persistido."
+              : " Use “Salvar rascunho” acima para persistir; ainda não houve finalização oficial."}
           </p>
         ) : (
           <ul className="mt-2 list-inside list-disc space-y-1 text-sm">
@@ -338,9 +338,37 @@ export default function PassageReview({
                 ? `${formatDate(generalData.startDate)} ${generalData.startTime} até ${formatDate(generalData.endDate)} ${generalData.endTime}`
                 : "Não validado",
             ],
-            ["Oficial de Dia", display(generalData?.officerName)],
-            ["Auxiliar de Dia", display(generalData?.auxiliaryName)],
-            ["Condutor", display(generalData?.driverName)],
+            [
+              "Oficial de Dia",
+              participantSnapshot(
+                generalData?.officerName,
+                generalData?.officerId,
+                generalData?.officerRank,
+                generalData?.officerCategory,
+                generalData?.officerFullName,
+                generalData?.officerSource,
+              ),
+            ],
+            [
+              "Auxiliar de Dia",
+              participantSnapshot(
+                generalData?.auxiliaryName,
+                generalData?.auxiliaryId,
+                generalData?.auxiliaryRank,
+                generalData?.auxiliaryCategory,
+                generalData?.auxiliaryFullName,
+              ),
+            ],
+            [
+              "Condutor",
+              participantSnapshot(
+                generalData?.driverName,
+                generalData?.driverId,
+                generalData?.driverRank,
+                generalData?.driverCategory,
+                generalData?.driverFullName,
+              ),
+            ],
           ]}
         />
       </ReviewSection>
@@ -418,7 +446,10 @@ export default function PassageReview({
                       ["Volume", `${fueling.liters.toLocaleString("pt-BR")} L`],
                       ["Valor", formatCurrency(fueling.amount)],
                       ["Saldo informado", formatCurrency(fueling.balance)],
-                      ["Comprovante", fueling.receiptName || "Não anexado"],
+                      [
+                        "Arquivo de comprovante (não persistido)",
+                        fueling.receiptName || "Não selecionado",
+                      ],
                     ]}
                   />
                 </div>
@@ -483,7 +514,8 @@ export default function PassageReview({
 
       <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">
         A conclusão abaixo é apenas demonstrativa. Não equivale a uma
-        finalização oficial, assinatura, persistência nem registro de auditoria.
+        finalização oficial, assinatura ou registro de auditoria. Use “Salvar
+        rascunho” acima para persistir o preenchimento.
       </div>
 
       {!isFinalized ? (
@@ -501,8 +533,8 @@ export default function PassageReview({
                 Confirmar conclusão demonstrativa?
               </h3>
               <p className="mt-1 text-sm leading-6 text-amber-900">
-                Revise se as informações estão corretas. Esta ação não salva a
-                passagem e não poderá ser desfeita nesta sessão.
+                Revise se as informações estão corretas. Esta ação não altera o
+                rascunho persistido e não poderá ser desfeita nesta sessão.
               </p>
               <div className="mt-4 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                 <button
@@ -542,4 +574,23 @@ export default function PassageReview({
       ) : null}
     </div>
   );
+}
+
+function participantSnapshot(
+  name: string | undefined,
+  id: string | null | undefined,
+  rank: string | null | undefined,
+  category: "officer" | "enlisted" | null | undefined,
+  fullName: string | null | undefined,
+  source?: "registered" | "external" | "unlinked" | null,
+): string {
+  if (!name?.trim()) return "Não validado";
+  if (id) {
+    return `${rank ?? "Graduação não informada"} · ${
+      category === "officer" ? "Oficial" : "Praça"
+    } · ${name} — ${fullName ?? "nome completo não informado"}`;
+  }
+  if (source === "external") return `${name} — Oficial externo`;
+  if (source === "unlinked") return `${name} — snapshot local sem vínculo ao cadastro`;
+  return `${name} — texto sem vínculo ao cadastro`;
 }

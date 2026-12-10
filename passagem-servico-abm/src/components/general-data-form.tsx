@@ -2,11 +2,10 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import ParticipantSearch from "@/components/participant-search";
-import {
-  officerOptions,
-  personnelOptions,
-} from "@/data/participant-options";
 import { LocalStorageDutyRosterRepository } from "@/lib/duty-rosters/repository";
+import { usePersonnelOptions } from "@/lib/personnel/use-personnel-options";
+import type { PersonnelSelectionOption } from "@/lib/personnel/types";
+import type { PersonnelCategory } from "@/lib/personnel/ranks";
 import {
   isValidDateInput,
   isValidTimeInput,
@@ -19,10 +18,20 @@ export type GeneralData = {
   endTime: string;
   officerName: string;
   officerId: string | null;
+  officerSource?: "registered" | "external" | "unlinked" | null;
+  officerFullName: string | null;
+  officerRank: string | null;
+  officerCategory: PersonnelCategory | null;
   auxiliaryName: string;
   auxiliaryId: string | null;
+  auxiliaryFullName: string | null;
+  auxiliaryRank: string | null;
+  auxiliaryCategory: PersonnelCategory | null;
   driverName: string;
   driverId: string | null;
+  driverFullName: string | null;
+  driverRank: string | null;
+  driverCategory: PersonnelCategory | null;
 };
 
 type Errors = Partial<Record<keyof GeneralData, string>>;
@@ -30,6 +39,9 @@ type Errors = Partial<Record<keyof GeneralData, string>>;
 type GeneralDataFormProps = {
   onChange: () => void;
   onContinue: (data: GeneralData) => void;
+  initialValue?: GeneralData;
+  allowRosterSuggestions?: boolean;
+  onDraftChange: (data: GeneralData) => void;
 };
 
 const inputClassName =
@@ -43,18 +55,30 @@ const getTodayDate = (): string => {
   return `${year}-${month}-${day}`;
 };
 
-const initialData: GeneralData = {
-  startDate: getTodayDate(),
-  startTime: "08:00",
-  endDate: "",
-  endTime: "",
-  officerName: "",
-  officerId: null,
-  auxiliaryName: "",
-  auxiliaryId: null,
-  driverName: "",
-  driverId: null,
-};
+export function createInitialGeneralData(): GeneralData {
+  return {
+    startDate: getTodayDate(),
+    startTime: "08:00",
+    endDate: "",
+    endTime: "",
+    officerName: "",
+    officerId: null,
+    officerSource: null,
+    officerFullName: null,
+    officerRank: null,
+    officerCategory: null,
+    auxiliaryName: "",
+    auxiliaryId: null,
+    auxiliaryFullName: null,
+    auxiliaryRank: null,
+    auxiliaryCategory: null,
+    driverName: "",
+    driverId: null,
+    driverFullName: null,
+    driverRank: null,
+    driverCategory: null,
+  };
+}
 
 const rosterRepository = new LocalStorageDutyRosterRepository();
 
@@ -107,14 +131,36 @@ function validate(data: GeneralData): Errors {
 export default function GeneralDataForm({
   onChange,
   onContinue,
+  initialValue,
+  allowRosterSuggestions = true,
+  onDraftChange,
 }: GeneralDataFormProps) {
-  const [data, setData] = useState<GeneralData>(initialData);
+  const [data, setData] = useState<GeneralData>(
+    () => initialValue ?? createInitialGeneralData(),
+  );
   const [errors, setErrors] = useState<Errors>({});
   const [success, setSuccess] = useState(false);
   const [rosterNotice, setRosterNotice] = useState("");
   const [rosterError, setRosterError] = useState("");
+  const officers = usePersonnelOptions({
+    date: data.startDate,
+    category: "officer",
+  });
+  const auxiliaries = usePersonnelOptions({
+    date: data.startDate,
+    eligibility: "auxiliary",
+  });
+  const drivers = usePersonnelOptions({
+    date: data.startDate,
+    eligibility: "driver",
+  });
 
   useEffect(() => {
+    onDraftChange(data);
+  }, [data, onDraftChange]);
+
+  useEffect(() => {
+    if (!allowRosterSuggestions) return;
     let active = true;
 
     rosterRepository
@@ -128,10 +174,20 @@ export default function GeneralDataForm({
             ...current,
             officerName: "",
             officerId: null,
+            officerSource: null,
+            officerFullName: null,
+            officerRank: null,
+            officerCategory: null,
             auxiliaryName: "",
             auxiliaryId: null,
+            auxiliaryFullName: null,
+            auxiliaryRank: null,
+            auxiliaryCategory: null,
             driverName: "",
             driverId: null,
+            driverFullName: null,
+            driverRank: null,
+            driverCategory: null,
           }));
           setRosterNotice(
             "Não há escala cadastrada para a data inicial. Preencha os participantes manualmente; os campos continuam editáveis.",
@@ -142,20 +198,25 @@ export default function GeneralDataForm({
         setData((current) => ({
           ...current,
           officerName: roster.officerName,
-          officerId:
-            officerOptions.find(
-              (option) => option.name === roster.officerName,
-            )?.id ?? null,
+          officerId: roster.officerId ?? null,
+          officerSource: roster.officerId
+            ? "registered"
+            : roster.officerName
+              ? "unlinked"
+              : null,
+          officerFullName: roster.officerFullName ?? null,
+          officerRank: roster.officerRank ?? null,
+          officerCategory: roster.officerCategory ?? null,
           auxiliaryName: roster.auxiliaryName,
-          auxiliaryId:
-            personnelOptions.find(
-              (option) => option.name === roster.auxiliaryName,
-            )?.id ?? null,
+          auxiliaryId: roster.auxiliaryId ?? null,
+          auxiliaryFullName: roster.auxiliaryFullName ?? null,
+          auxiliaryRank: roster.auxiliaryRank ?? null,
+          auxiliaryCategory: roster.auxiliaryCategory ?? null,
           driverName: roster.driverName,
-          driverId:
-            personnelOptions.find(
-              (option) => option.name === roster.driverName,
-            )?.id ?? null,
+          driverId: roster.driverId ?? null,
+          driverFullName: roster.driverFullName ?? null,
+          driverRank: roster.driverRank ?? null,
+          driverCategory: roster.driverCategory ?? null,
         }));
         setRosterNotice(
           "Sugestões da escala para esta data. Revise e ajuste os campos, se necessário.",
@@ -175,7 +236,7 @@ export default function GeneralDataForm({
     return () => {
       active = false;
     };
-  }, [data.startDate]);
+  }, [allowRosterSuggestions, data.startDate]);
 
   function updateData(changes: Partial<GeneralData>) {
     setData((current) => ({ ...current, ...changes }));
@@ -187,6 +248,20 @@ export default function GeneralDataForm({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nextErrors = validate(data);
+    if (data.officerId && !officers.options.some(({ id }) => id === data.officerId)) {
+      nextErrors.officerName = "O Oficial selecionado não está disponível nesta data. Selecione-o novamente ou informe um oficial externo.";
+    }
+    if (
+      data.auxiliaryId &&
+      !auxiliaries.options.some(({ id }) => id === data.auxiliaryId)
+    ) {
+      nextErrors.auxiliaryName =
+        "O militar selecionado não está habilitado para Auxiliar nesta data. Selecione outro.";
+    }
+    if (data.driverId && !drivers.options.some(({ id }) => id === data.driverId)) {
+      nextErrors.driverName =
+        "O militar selecionado não está habilitado como Condutor nesta data. Selecione outro.";
+    }
     setErrors(nextErrors);
     const isValid = Object.keys(nextErrors).length === 0;
     setSuccess(isValid);
@@ -196,7 +271,7 @@ export default function GeneralDataForm({
   }
 
   function handleReset() {
-    setData(initialData);
+    setData(createInitialGeneralData());
     setErrors({});
     setSuccess(false);
     onChange();
@@ -324,38 +399,85 @@ export default function GeneralDataForm({
             hint="Selecione uma sugestão ou informe o nome de um oficial externo."
             id="officer"
             label="Oficial de Dia"
-            onChange={(officerName, officerId) =>
-              updateData({ officerName, officerId })
+            allowExternal
+            onChange={(officerName, officerId, selected) =>
+              updateData({
+                officerName,
+                officerId,
+                officerSource: officerId
+                  ? "registered"
+                  : officerName.trim()
+                    ? "external"
+                    : null,
+                ...getSnapshot("officer", selected),
+              })
             }
-            options={officerOptions}
+            options={officers.options}
+            selectedId={data.officerId}
             selectionRequired={false}
             value={data.officerName}
           />
           <ParticipantSearch
             error={errors.auxiliaryName}
-            hint="É necessário selecionar um militar da lista."
+            hint="Selecione um militar habilitado para Auxiliar na data de início."
             id="auxiliary"
             label="Auxiliar de Dia"
-            onChange={(auxiliaryName, auxiliaryId) =>
-              updateData({ auxiliaryName, auxiliaryId })
+            onChange={(auxiliaryName, auxiliaryId, selected) =>
+              updateData({
+                auxiliaryName,
+                auxiliaryId,
+                ...getSnapshot("auxiliary", selected),
+              })
             }
-            options={personnelOptions}
+            options={auxiliaries.options}
+            selectedId={data.auxiliaryId}
             selectionRequired
             value={data.auxiliaryName}
           />
           <ParticipantSearch
             error={errors.driverName}
-            hint="É necessário selecionar um militar da lista."
+            hint="Selecione um militar habilitado como Condutor na data de início."
             id="driver"
             label="Condutor"
-            onChange={(driverName, driverId) =>
-              updateData({ driverName, driverId })
+            onChange={(driverName, driverId, selected) =>
+              updateData({
+                driverName,
+                driverId,
+                ...getSnapshot("driver", selected),
+              })
             }
-            options={personnelOptions}
+            options={drivers.options}
+            selectedId={data.driverId}
             selectionRequired
             value={data.driverName}
           />
         </div>
+        {[officers, auxiliaries, drivers].some(({ loading }) => loading) ? (
+          <p className="mt-4 text-xs text-slate-600" role="status">
+            Consultando o cadastro central de militares...
+          </p>
+        ) : null}
+        {[officers, auxiliaries, drivers].some(({ error }) => error) ? (
+          <p
+            className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-900"
+            role="alert"
+          >
+            Não foi possível consultar o cadastro central. Verifique a conexão
+            com o banco; não há opções fictícias de substituição.
+          </p>
+        ) : null}
+        {!auxiliaries.loading &&
+        !auxiliaries.error &&
+        auxiliaries.options.length === 0 ? (
+          <p className="mt-3 text-xs text-amber-900" role="status">
+            Nenhum militar ativo com habilitação válida para Auxiliar nesta data.
+          </p>
+        ) : null}
+        {!drivers.loading && !drivers.error && drivers.options.length === 0 ? (
+          <p className="mt-1 text-xs text-amber-900" role="status">
+            Nenhum militar ativo com habilitação válida para Condutor nesta data.
+          </p>
+        ) : null}
       </div>
 
       {errorMessages.length > 0 ? (
@@ -371,7 +493,7 @@ export default function GeneralDataForm({
           className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
           role="status"
         >
-          Dados gerais validados neste navegador. Eles ainda não foram salvos.
+          Dados gerais validados. Use “Salvar rascunho” para persistir as etapas preenchidas.
         </div>
       ) : null}
 
@@ -392,4 +514,34 @@ export default function GeneralDataForm({
       </div>
     </form>
   );
+}
+
+function getSnapshot(
+  role: "officer" | "auxiliary" | "driver",
+  selected: PersonnelSelectionOption | null | undefined,
+): Partial<GeneralData> {
+  const snapshot = {
+    fullName: selected?.fullName ?? null,
+    rank: selected?.rank ?? null,
+    category: selected?.category ?? null,
+  };
+  if (role === "officer") {
+    return {
+      officerFullName: snapshot.fullName,
+      officerRank: snapshot.rank,
+      officerCategory: snapshot.category,
+    };
+  }
+  if (role === "auxiliary") {
+    return {
+      auxiliaryFullName: snapshot.fullName,
+      auxiliaryRank: snapshot.rank,
+      auxiliaryCategory: snapshot.category,
+    };
+  }
+  return {
+    driverFullName: snapshot.fullName,
+    driverRank: snapshot.rank,
+    driverCategory: snapshot.category,
+  };
 }

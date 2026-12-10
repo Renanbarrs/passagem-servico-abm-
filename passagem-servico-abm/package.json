@@ -3,24 +3,35 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:migrate": "node --env-file=.env.local scripts/migrate.mjs",
+    "auth:secret": "node scripts/ensure-auth-secret.mjs",
+    "auth:create-admin": "node scripts/create-first-admin.mjs",
+    "test:domain": "tsx --test src/lib/auth/permissions.test.ts src/lib/personnel/validation.test.ts src/lib/personnel/admin-access.test.ts src/lib/duty-rosters/repository.test.ts src/lib/duty-rosters/simulation.test.ts src/lib/duty-rosters/generation-monitor.test.ts src/lib/qis/rules.test.ts src/lib/passage/draft-validation.test.ts src/lib/passage/history.test.ts",
+    "test:integration": "node --conditions=react-server --env-file=.env.local --import tsx --test src/lib/auth/auth.integration.test.ts src/lib/personnel/repository.integration.test.ts src/lib/duty-rosters/saved-generations.integration.test.ts"
   },
   "dependencies": {
-    "next": "16.4.2",
+    "better-auth": "1.7.23",
+    "next": "16.5.1",
+    "pg": "^8.23.1",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "auth": "1.7.23",
     "eslint": "^9",
-    "eslint-config-next": "16.4.2",
+    "eslint-config-next": "16.5.1",
     "tailwindcss": "^4",
+    "tsx": "^4.23.15",
     "typescript": "^5"
   }
 }

@@ -1,5 +1,10 @@
 # Relatório da prova de conceito de expectativas
 
+> Relatório histórico de execuções da PoC L2. Os resultados e métricas
+> abaixo pertencem aos cenários registrados, não ao estado operacional
+> atual do Portal. Consulte [`docs/ESTADO_ATUAL_E_CONTINUIDADE.md`](../../../docs/ESTADO_ATUAL_E_CONTINUIDADE.md)
+> para a situação vigente.
+
 Os certificados de mistura listam escalas inteiras válidas e pesos. A certificação de otimalidade é numérica e baseada no gap de Frank-Wolfe da fase total e no gap Lagrangiano da fase por função; não equivale a uma prova simbólica exata.
 
 | Cenário | E(Auxiliar) | E(Condutor) | E(total) | Misturas | Tempo (s) | Certificado total | Certificado funções |

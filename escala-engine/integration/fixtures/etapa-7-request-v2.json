@@ -1,0 +1,1415 @@
+{
+  "schema_version": 2,
+  "period": {
+    "start_date": "2026-10-01",
+    "end_date": "2026-10-10"
+  },
+  "members": [
+    {
+      "id": "D01",
+      "name": "MILITAR FICTÍCIO 01",
+      "active": true,
+      "can_auxiliary": true,
+      "can_driver": true,
+      "entry_date": "2025-01-01"
+    },
+    {
+      "id": "D02",
+      "name": "MILITAR FICTÍCIO 02",
+      "active": true,
+      "can_auxiliary": true,
+      "can_driver": true,
+      "entry_date": "2025-01-01"
+    },
+    {
+      "id": "D03",
+      "name": "MILITAR FICTÍCIO 03",
+      "active": true,
+      "can_auxiliary": true,
+      "can_driver": true,
+      "entry_date": "2025-01-01"
+    },
+    {
+      "id": "D04",
+      "name": "MILITAR FICTÍCIO 04",
+      "active": true,
+      "can_auxiliary": true,
+      "can_driver": true,
+      "entry_date": "2025-01-01"
+    },
+    {
+      "id": "D05",
+      "name": "MILITAR FICTÍCIO 05",
+      "active": true,
+      "can_auxiliary": true,
+      "can_driver": true,
+      "entry_date": "2025-01-01"
+    },
+    {
+      "id": "D06",
+      "name": "MILITAR FICTÍCIO 06",
+      "active": true,
+      "can_auxiliary": true,
+      "can_driver": true,
+      "entry_date": "2025-01-01"
+    },
+    {
+      "id": "D07",
+      "name": "MILITAR FICTÍCIO 07",
+      "active": true,
+      "can_auxiliary": true,
+      "can_driver": true,
+      "entry_date": "2025-01-01"
+    },
+    {
+      "id": "D08",
+      "name": "MILITAR FICTÍCIO 08",
+      "active": true,
+      "can_auxiliary": true,
+      "can_driver": true,
+      "entry_date": "2025-01-01"
+    },
+    {
+      "id": "D09",
+      "name": "MILITAR FICTÍCIO 09",
+      "active": true,
+      "can_auxiliary": true,
+      "can_driver": true,
+      "entry_date": "2025-01-01"
+    },
+    {
+      "id": "D10",
+      "name": "MILITAR FICTÍCIO 10",
+      "active": true,
+      "can_auxiliary": true,
+      "can_driver": true,
+      "entry_date": "2025-01-01"
+    },
+    {
+      "id": "D11",
+      "name": "MILITAR FICTÍCIO 11",
+      "active": true,
+      "can_auxiliary": true,
+      "can_driver": true,
+      "entry_date": "2025-01-01"
+    },
+    {
+      "id": "D12",
+      "name": "MILITAR FICTÍCIO 12",
+      "active": true,
+      "can_auxiliary": true,
+      "can_driver": true,
+      "entry_date": "2025-01-01"
+    },
+    {
+      "id": "D13",
+      "name": "MILITAR FICTÍCIO 13",
+      "active": true,
+      "can_auxiliary": true,
+      "can_driver": true,
+      "entry_date": "2025-01-01"
+    },
+    {
+      "id": "D14",
+      "name": "MILITAR FICTÍCIO 14",
+      "active": true,
+      "can_auxiliary": true,
+      "can_driver": true,
+      "entry_date": "2025-01-01"
+    },
+    {
+      "id": "A01",
+      "name": "MILITAR FICTÍCIO 15",
+      "active": true,
+      "can_auxiliary": true,
+      "can_driver": false,
+      "entry_date": "2025-01-01"
+    },
+    {
+      "id": "A02",
+      "name": "MILITAR FICTÍCIO 16",
+      "active": true,
+      "can_auxiliary": true,
+      "can_driver": false,
+      "entry_date": "2025-01-01"
+    }
+  ],
+  "unavailabilities": [],
+  "fairness_baseline": {
+    "D01": {
+      "expected_total": {
+        "numerator": 2,
+        "denominator": 1
+      },
+      "expected_auxiliary": {
+        "numerator": 1,
+        "denominator": 1
+      },
+      "expected_driver": {
+        "numerator": 1,
+        "denominator": 1
+      }
+    },
+    "D02": {
+      "expected_total": {
+        "numerator": 1,
+        "denominator": 1
+      },
+      "expected_auxiliary": {
+        "numerator": 1,
+        "denominator": 1
+      },
+      "expected_driver": {
+        "numerator": 0,
+        "denominator": 1
+      }
+    },
+    "D03": {
+      "expected_total": {
+        "numerator": 0,
+        "denominator": 1
+      },
+      "expected_auxiliary": {
+        "numerator": 0,
+        "denominator": 1
+      },
+      "expected_driver": {
+        "numerator": 0,
+        "denominator": 1
+      }
+    },
+    "D04": {
+      "expected_total": {
+        "numerator": 1,
+        "denominator": 1
+      },
+      "expected_auxiliary": {
+        "numerator": 0,
+        "denominator": 1
+      },
+      "expected_driver": {
+        "numerator": 1,
+        "denominator": 1
+      }
+    },
+    "D05": {
+      "expected_total": {
+        "numerator": 1,
+        "denominator": 1
+      },
+      "expected_auxiliary": {
+        "numerator": 0,
+        "denominator": 1
+      },
+      "expected_driver": {
+        "numerator": 1,
+        "denominator": 1
+      }
+    },
+    "D06": {
+      "expected_total": {
+        "numerator": 0,
+        "denominator": 1
+      },
+      "expected_auxiliary": {
+        "numerator": 0,
+        "denominator": 1
+      },
+      "expected_driver": {
+        "numerator": 0,
+        "denominator": 1
+      }
+    },
+    "D07": {
+      "expected_total": {
+        "numerator": 0,
+        "denominator": 1
+      },
+      "expected_auxiliary": {
+        "numerator": 0,
+        "denominator": 1
+      },
+      "expected_driver": {
+        "numerator": 0,
+        "denominator": 1
+      }
+    },
+    "D08": {
+      "expected_total": {
+        "numerator": 1,
+        "denominator": 1
+      },
+      "expected_auxiliary": {
+        "numerator": 1,
+        "denominator": 1
+      },
+      "expected_driver": {
+        "numerator": 0,
+        "denominator": 1
+      }
+    },
+    "D09": {
+      "expected_total": {
+        "numerator": 0,
+        "denominator": 1
+      },
+      "expected_auxiliary": {
+        "numerator": 0,
+        "denominator": 1
+      },
+      "expected_driver": {
+        "numerator": 0,
+        "denominator": 1
+      }
+    },
+    "D10": {
+      "expected_total": {
+        "numerator": 0,
+        "denominator": 1
+      },
+      "expected_auxiliary": {
+        "numerator": 0,
+        "denominator": 1
+      },
+      "expected_driver": {
+        "numerator": 0,
+        "denominator": 1
+      }
+    },
+    "D11": {
+      "expected_total": {
+        "numerator": 0,
+        "denominator": 1
+      },
+      "expected_auxiliary": {
+        "numerator": 0,
+        "denominator": 1
+      },
+      "expected_driver": {
+        "numerator": 0,
+        "denominator": 1
+      }
+    },
+    "D12": {
+      "expected_total": {
+        "numerator": 0,
+        "denominator": 1
+      },
+      "expected_auxiliary": {
+        "numerator": 0,
+        "denominator": 1
+      },
+      "expected_driver": {
+        "numerator": 0,
+        "denominator": 1
+      }
+    },
+    "D13": {
+      "expected_total": {
+        "numerator": 0,
+        "denominator": 1
+      },
+      "expected_auxiliary": {
+        "numerator": 0,
+        "denominator": 1
+      },
+      "expected_driver": {
+        "numerator": 0,
+        "denominator": 1
+      }
+    },
+    "D14": {
+      "expected_total": {
+        "numerator": 0,
+        "denominator": 1
+      },
+      "expected_auxiliary": {
+        "numerator": 0,
+        "denominator": 1
+      },
+      "expected_driver": {
+        "numerator": 0,
+        "denominator": 1
+      }
+    },
+    "A01": {
+      "expected_total": {
+        "numerator": 2,
+        "denominator": 1
+      },
+      "expected_auxiliary": {
+        "numerator": 2,
+        "denominator": 1
+      },
+      "expected_driver": {
+        "numerator": 0,
+        "denominator": 1
+      }
+    },
+    "A02": {
+      "expected_total": {
+        "numerator": 1,
+        "denominator": 1
+      },
+      "expected_auxiliary": {
+        "numerator": 1,
+        "denominator": 1
+      },
+      "expected_driver": {
+        "numerator": 0,
+        "denominator": 1
+      }
+    }
+  },
+  "historical_services": [
+    {
+      "credit": {
+        "member_id": "D01",
+        "date": "2026-09-27",
+        "role": "driver"
+      },
+      "actual": {
+        "member_id": "D02",
+        "date": "2026-09-28",
+        "role": "driver"
+      }
+    },
+    {
+      "credit": {
+        "member_id": "D02",
+        "date": "2026-09-23",
+        "role": "auxiliary"
+      },
+      "actual": {
+        "member_id": "A01",
+        "date": "2026-09-23",
+        "role": "auxiliary"
+      }
+    },
+    {
+      "credit": {
+        "member_id": "D04",
+        "date": "2026-09-18",
+        "role": "driver"
+      },
+      "actual": {
+        "member_id": "D04",
+        "date": "2026-09-18",
+        "role": "driver"
+      }
+    },
+    {
+      "credit": {
+        "member_id": "A01",
+        "date": "2026-09-14",
+        "role": "auxiliary"
+      },
+      "actual": {
+        "member_id": "A02",
+        "date": "2026-09-14",
+        "role": "auxiliary"
+      }
+    },
+    {
+      "credit": {
+        "member_id": "A02",
+        "date": "2026-09-10",
+        "role": "auxiliary"
+      },
+      "actual": {
+        "member_id": "D03",
+        "date": "2026-09-10",
+        "role": "auxiliary"
+      }
+    },
+    {
+      "credit": {
+        "member_id": "D05",
+        "date": "2026-09-06",
+        "role": "driver"
+      },
+      "actual": {
+        "member_id": "D06",
+        "date": "2026-09-06",
+        "role": "driver"
+      }
+    },
+    {
+      "credit": {
+        "member_id": "D08",
+        "date": "2026-09-02",
+        "role": "auxiliary"
+      },
+      "actual": {
+        "member_id": "D08",
+        "date": "2026-09-02",
+        "role": "auxiliary"
+      }
+    }
+  ],
+  "expectations": {
+    "scale": 1000000,
+    "daily_marginals": [
+      {
+        "date": "2026-10-01",
+        "member_id": "A01",
+        "auxiliary_units": 212429,
+        "driver_units": 0
+      },
+      {
+        "date": "2026-10-01",
+        "member_id": "A02",
+        "auxiliary_units": 113748,
+        "driver_units": 0
+      },
+      {
+        "date": "2026-10-01",
+        "member_id": "D01",
+        "auxiliary_units": 141174,
+        "driver_units": 78811
+      },
+      {
+        "date": "2026-10-01",
+        "member_id": "D02",
+        "auxiliary_units": 0,
+        "driver_units": 0
+      },
+      {
+        "date": "2026-10-01",
+        "member_id": "D03",
+        "auxiliary_units": 44181,
+        "driver_units": 76941
+      },
+      {
+        "date": "2026-10-01",
+        "member_id": "D04",
+        "auxiliary_units": 44686,
+        "driver_units": 76650
+      },
+      {
+        "date": "2026-10-01",
+        "member_id": "D05",
+        "auxiliary_units": 44348,
+        "driver_units": 76726
+      },
+      {
+        "date": "2026-10-01",
+        "member_id": "D06",
+        "auxiliary_units": 44594,
+        "driver_units": 76511
+      },
+      {
+        "date": "2026-10-01",
+        "member_id": "D07",
+        "auxiliary_units": 44214,
+        "driver_units": 76918
+      },
+      {
+        "date": "2026-10-01",
+        "member_id": "D08",
+        "auxiliary_units": 44165,
+        "driver_units": 76933
+      },
+      {
+        "date": "2026-10-01",
+        "member_id": "D09",
+        "auxiliary_units": 44702,
+        "driver_units": 76451
+      },
+      {
+        "date": "2026-10-01",
+        "member_id": "D10",
+        "auxiliary_units": 44305,
+        "driver_units": 76884
+      },
+      {
+        "date": "2026-10-01",
+        "member_id": "D11",
+        "auxiliary_units": 44165,
+        "driver_units": 77030
+      },
+      {
+        "date": "2026-10-01",
+        "member_id": "D12",
+        "auxiliary_units": 44487,
+        "driver_units": 76685
+      },
+      {
+        "date": "2026-10-01",
+        "member_id": "D13",
+        "auxiliary_units": 44304,
+        "driver_units": 76793
+      },
+      {
+        "date": "2026-10-01",
+        "member_id": "D14",
+        "auxiliary_units": 44498,
+        "driver_units": 76667
+      },
+      {
+        "date": "2026-10-02",
+        "member_id": "A01",
+        "auxiliary_units": 206292,
+        "driver_units": 0
+      },
+      {
+        "date": "2026-10-02",
+        "member_id": "A02",
+        "auxiliary_units": 107728,
+        "driver_units": 0
+      },
+      {
+        "date": "2026-10-02",
+        "member_id": "D01",
+        "auxiliary_units": 139049,
+        "driver_units": 73155
+      },
+      {
+        "date": "2026-10-02",
+        "member_id": "D02",
+        "auxiliary_units": 40414,
+        "driver_units": 71814
+      },
+      {
+        "date": "2026-10-02",
+        "member_id": "D03",
+        "auxiliary_units": 42222,
+        "driver_units": 71268
+      },
+      {
+        "date": "2026-10-02",
+        "member_id": "D04",
+        "auxiliary_units": 42187,
+        "driver_units": 71261
+      },
+      {
+        "date": "2026-10-02",
+        "member_id": "D05",
+        "auxiliary_units": 42485,
+        "driver_units": 70972
+      },
+      {
+        "date": "2026-10-02",
+        "member_id": "D06",
+        "auxiliary_units": 42370,
+        "driver_units": 71059
+      },
+      {
+        "date": "2026-10-02",
+        "member_id": "D07",
+        "auxiliary_units": 42332,
+        "driver_units": 71168
+      },
+      {
+        "date": "2026-10-02",
+        "member_id": "D08",
+        "auxiliary_units": 42042,
+        "driver_units": 71413
+      },
+      {
+        "date": "2026-10-02",
+        "member_id": "D09",
+        "auxiliary_units": 42429,
+        "driver_units": 71110
+      },
+      {
+        "date": "2026-10-02",
+        "member_id": "D10",
+        "auxiliary_units": 42308,
+        "driver_units": 71172
+      },
+      {
+        "date": "2026-10-02",
+        "member_id": "D11",
+        "auxiliary_units": 42038,
+        "driver_units": 71406
+      },
+      {
+        "date": "2026-10-02",
+        "member_id": "D12",
+        "auxiliary_units": 42109,
+        "driver_units": 71358
+      },
+      {
+        "date": "2026-10-02",
+        "member_id": "D13",
+        "auxiliary_units": 41996,
+        "driver_units": 71461
+      },
+      {
+        "date": "2026-10-02",
+        "member_id": "D14",
+        "auxiliary_units": 41999,
+        "driver_units": 71383
+      },
+      {
+        "date": "2026-10-03",
+        "member_id": "A01",
+        "auxiliary_units": 206443,
+        "driver_units": 0
+      },
+      {
+        "date": "2026-10-03",
+        "member_id": "A02",
+        "auxiliary_units": 107716,
+        "driver_units": 0
+      },
+      {
+        "date": "2026-10-03",
+        "member_id": "D01",
+        "auxiliary_units": 139344,
+        "driver_units": 72903
+      },
+      {
+        "date": "2026-10-03",
+        "member_id": "D02",
+        "auxiliary_units": 40302,
+        "driver_units": 71886
+      },
+      {
+        "date": "2026-10-03",
+        "member_id": "D03",
+        "auxiliary_units": 42455,
+        "driver_units": 70987
+      },
+      {
+        "date": "2026-10-03",
+        "member_id": "D04",
+        "auxiliary_units": 41980,
+        "driver_units": 71424
+      },
+      {
+        "date": "2026-10-03",
+        "member_id": "D05",
+        "auxiliary_units": 41931,
+        "driver_units": 71593
+      },
+      {
+        "date": "2026-10-03",
+        "member_id": "D06",
+        "auxiliary_units": 42195,
+        "driver_units": 71225
+      },
+      {
+        "date": "2026-10-03",
+        "member_id": "D07",
+        "auxiliary_units": 41938,
+        "driver_units": 71391
+      },
+      {
+        "date": "2026-10-03",
+        "member_id": "D08",
+        "auxiliary_units": 42319,
+        "driver_units": 71167
+      },
+      {
+        "date": "2026-10-03",
+        "member_id": "D09",
+        "auxiliary_units": 42251,
+        "driver_units": 71227
+      },
+      {
+        "date": "2026-10-03",
+        "member_id": "D10",
+        "auxiliary_units": 41988,
+        "driver_units": 71449
+      },
+      {
+        "date": "2026-10-03",
+        "member_id": "D11",
+        "auxiliary_units": 42312,
+        "driver_units": 71269
+      },
+      {
+        "date": "2026-10-03",
+        "member_id": "D12",
+        "auxiliary_units": 42305,
+        "driver_units": 71143
+      },
+      {
+        "date": "2026-10-03",
+        "member_id": "D13",
+        "auxiliary_units": 42462,
+        "driver_units": 71016
+      },
+      {
+        "date": "2026-10-03",
+        "member_id": "D14",
+        "auxiliary_units": 42059,
+        "driver_units": 71320
+      },
+      {
+        "date": "2026-10-04",
+        "member_id": "A01",
+        "auxiliary_units": 206376,
+        "driver_units": 0
+      },
+      {
+        "date": "2026-10-04",
+        "member_id": "A02",
+        "auxiliary_units": 107635,
+        "driver_units": 0
+      },
+      {
+        "date": "2026-10-04",
+        "member_id": "D01",
+        "auxiliary_units": 138877,
+        "driver_units": 73351
+      },
+      {
+        "date": "2026-10-04",
+        "member_id": "D02",
+        "auxiliary_units": 40058,
+        "driver_units": 71912
+      },
+      {
+        "date": "2026-10-04",
+        "member_id": "D03",
+        "auxiliary_units": 42044,
+        "driver_units": 71473
+      },
+      {
+        "date": "2026-10-04",
+        "member_id": "D04",
+        "auxiliary_units": 42536,
+        "driver_units": 71110
+      },
+      {
+        "date": "2026-10-04",
+        "member_id": "D05",
+        "auxiliary_units": 42069,
+        "driver_units": 71247
+      },
+      {
+        "date": "2026-10-04",
+        "member_id": "D06",
+        "auxiliary_units": 42296,
+        "driver_units": 71142
+      },
+      {
+        "date": "2026-10-04",
+        "member_id": "D07",
+        "auxiliary_units": 41956,
+        "driver_units": 71528
+      },
+      {
+        "date": "2026-10-04",
+        "member_id": "D08",
+        "auxiliary_units": 42417,
+        "driver_units": 71109
+      },
+      {
+        "date": "2026-10-04",
+        "member_id": "D09",
+        "auxiliary_units": 42306,
+        "driver_units": 71209
+      },
+      {
+        "date": "2026-10-04",
+        "member_id": "D10",
+        "auxiliary_units": 42233,
+        "driver_units": 71126
+      },
+      {
+        "date": "2026-10-04",
+        "member_id": "D11",
+        "auxiliary_units": 42089,
+        "driver_units": 71382
+      },
+      {
+        "date": "2026-10-04",
+        "member_id": "D12",
+        "auxiliary_units": 42243,
+        "driver_units": 71260
+      },
+      {
+        "date": "2026-10-04",
+        "member_id": "D13",
+        "auxiliary_units": 42493,
+        "driver_units": 70986
+      },
+      {
+        "date": "2026-10-04",
+        "member_id": "D14",
+        "auxiliary_units": 42372,
+        "driver_units": 71165
+      },
+      {
+        "date": "2026-10-05",
+        "member_id": "A01",
+        "auxiliary_units": 206479,
+        "driver_units": 0
+      },
+      {
+        "date": "2026-10-05",
+        "member_id": "A02",
+        "auxiliary_units": 107640,
+        "driver_units": 0
+      },
+      {
+        "date": "2026-10-05",
+        "member_id": "D01",
+        "auxiliary_units": 139223,
+        "driver_units": 73050
+      },
+      {
+        "date": "2026-10-05",
+        "member_id": "D02",
+        "auxiliary_units": 40420,
+        "driver_units": 71609
+      },
+      {
+        "date": "2026-10-05",
+        "member_id": "D03",
+        "auxiliary_units": 42236,
+        "driver_units": 71195
+      },
+      {
+        "date": "2026-10-05",
+        "member_id": "D04",
+        "auxiliary_units": 42029,
+        "driver_units": 71286
+      },
+      {
+        "date": "2026-10-05",
+        "member_id": "D05",
+        "auxiliary_units": 42123,
+        "driver_units": 71426
+      },
+      {
+        "date": "2026-10-05",
+        "member_id": "D06",
+        "auxiliary_units": 42132,
+        "driver_units": 71387
+      },
+      {
+        "date": "2026-10-05",
+        "member_id": "D07",
+        "auxiliary_units": 42334,
+        "driver_units": 71180
+      },
+      {
+        "date": "2026-10-05",
+        "member_id": "D08",
+        "auxiliary_units": 42207,
+        "driver_units": 71259
+      },
+      {
+        "date": "2026-10-05",
+        "member_id": "D09",
+        "auxiliary_units": 42371,
+        "driver_units": 71156
+      },
+      {
+        "date": "2026-10-05",
+        "member_id": "D10",
+        "auxiliary_units": 42186,
+        "driver_units": 71272
+      },
+      {
+        "date": "2026-10-05",
+        "member_id": "D11",
+        "auxiliary_units": 42156,
+        "driver_units": 71313
+      },
+      {
+        "date": "2026-10-05",
+        "member_id": "D12",
+        "auxiliary_units": 42163,
+        "driver_units": 71333
+      },
+      {
+        "date": "2026-10-05",
+        "member_id": "D13",
+        "auxiliary_units": 42146,
+        "driver_units": 71333
+      },
+      {
+        "date": "2026-10-05",
+        "member_id": "D14",
+        "auxiliary_units": 42155,
+        "driver_units": 71201
+      },
+      {
+        "date": "2026-10-06",
+        "member_id": "A01",
+        "auxiliary_units": 206365,
+        "driver_units": 0
+      },
+      {
+        "date": "2026-10-06",
+        "member_id": "A02",
+        "auxiliary_units": 107713,
+        "driver_units": 0
+      },
+      {
+        "date": "2026-10-06",
+        "member_id": "D01",
+        "auxiliary_units": 139172,
+        "driver_units": 73072
+      },
+      {
+        "date": "2026-10-06",
+        "member_id": "D02",
+        "auxiliary_units": 40252,
+        "driver_units": 71777
+      },
+      {
+        "date": "2026-10-06",
+        "member_id": "D03",
+        "auxiliary_units": 42263,
+        "driver_units": 71237
+      },
+      {
+        "date": "2026-10-06",
+        "member_id": "D04",
+        "auxiliary_units": 42145,
+        "driver_units": 71337
+      },
+      {
+        "date": "2026-10-06",
+        "member_id": "D05",
+        "auxiliary_units": 42130,
+        "driver_units": 71366
+      },
+      {
+        "date": "2026-10-06",
+        "member_id": "D06",
+        "auxiliary_units": 42088,
+        "driver_units": 71376
+      },
+      {
+        "date": "2026-10-06",
+        "member_id": "D07",
+        "auxiliary_units": 42349,
+        "driver_units": 71166
+      },
+      {
+        "date": "2026-10-06",
+        "member_id": "D08",
+        "auxiliary_units": 42147,
+        "driver_units": 71363
+      },
+      {
+        "date": "2026-10-06",
+        "member_id": "D09",
+        "auxiliary_units": 42209,
+        "driver_units": 71132
+      },
+      {
+        "date": "2026-10-06",
+        "member_id": "D10",
+        "auxiliary_units": 42022,
+        "driver_units": 71362
+      },
+      {
+        "date": "2026-10-06",
+        "member_id": "D11",
+        "auxiliary_units": 42379,
+        "driver_units": 71119
+      },
+      {
+        "date": "2026-10-06",
+        "member_id": "D12",
+        "auxiliary_units": 42177,
+        "driver_units": 71258
+      },
+      {
+        "date": "2026-10-06",
+        "member_id": "D13",
+        "auxiliary_units": 42336,
+        "driver_units": 71184
+      },
+      {
+        "date": "2026-10-06",
+        "member_id": "D14",
+        "auxiliary_units": 42253,
+        "driver_units": 71251
+      },
+      {
+        "date": "2026-10-07",
+        "member_id": "A01",
+        "auxiliary_units": 206326,
+        "driver_units": 0
+      },
+      {
+        "date": "2026-10-07",
+        "member_id": "A02",
+        "auxiliary_units": 107784,
+        "driver_units": 0
+      },
+      {
+        "date": "2026-10-07",
+        "member_id": "D01",
+        "auxiliary_units": 139171,
+        "driver_units": 73174
+      },
+      {
+        "date": "2026-10-07",
+        "member_id": "D02",
+        "auxiliary_units": 40109,
+        "driver_units": 71983
+      },
+      {
+        "date": "2026-10-07",
+        "member_id": "D03",
+        "auxiliary_units": 42022,
+        "driver_units": 71322
+      },
+      {
+        "date": "2026-10-07",
+        "member_id": "D04",
+        "auxiliary_units": 42344,
+        "driver_units": 71082
+      },
+      {
+        "date": "2026-10-07",
+        "member_id": "D05",
+        "auxiliary_units": 42214,
+        "driver_units": 71198
+      },
+      {
+        "date": "2026-10-07",
+        "member_id": "D06",
+        "auxiliary_units": 41937,
+        "driver_units": 71433
+      },
+      {
+        "date": "2026-10-07",
+        "member_id": "D07",
+        "auxiliary_units": 42775,
+        "driver_units": 70789
+      },
+      {
+        "date": "2026-10-07",
+        "member_id": "D08",
+        "auxiliary_units": 42314,
+        "driver_units": 71133
+      },
+      {
+        "date": "2026-10-07",
+        "member_id": "D09",
+        "auxiliary_units": 41964,
+        "driver_units": 71427
+      },
+      {
+        "date": "2026-10-07",
+        "member_id": "D10",
+        "auxiliary_units": 42240,
+        "driver_units": 71259
+      },
+      {
+        "date": "2026-10-07",
+        "member_id": "D11",
+        "auxiliary_units": 42320,
+        "driver_units": 71136
+      },
+      {
+        "date": "2026-10-07",
+        "member_id": "D12",
+        "auxiliary_units": 42102,
+        "driver_units": 71397
+      },
+      {
+        "date": "2026-10-07",
+        "member_id": "D13",
+        "auxiliary_units": 42255,
+        "driver_units": 71219
+      },
+      {
+        "date": "2026-10-07",
+        "member_id": "D14",
+        "auxiliary_units": 42123,
+        "driver_units": 71448
+      },
+      {
+        "date": "2026-10-08",
+        "member_id": "A01",
+        "auxiliary_units": 206410,
+        "driver_units": 0
+      },
+      {
+        "date": "2026-10-08",
+        "member_id": "A02",
+        "auxiliary_units": 107798,
+        "driver_units": 0
+      },
+      {
+        "date": "2026-10-08",
+        "member_id": "D01",
+        "auxiliary_units": 139247,
+        "driver_units": 72977
+      },
+      {
+        "date": "2026-10-08",
+        "member_id": "D02",
+        "auxiliary_units": 40508,
+        "driver_units": 71457
+      },
+      {
+        "date": "2026-10-08",
+        "member_id": "D03",
+        "auxiliary_units": 42041,
+        "driver_units": 71363
+      },
+      {
+        "date": "2026-10-08",
+        "member_id": "D04",
+        "auxiliary_units": 41672,
+        "driver_units": 71817
+      },
+      {
+        "date": "2026-10-08",
+        "member_id": "D05",
+        "auxiliary_units": 42277,
+        "driver_units": 71254
+      },
+      {
+        "date": "2026-10-08",
+        "member_id": "D06",
+        "auxiliary_units": 42202,
+        "driver_units": 71398
+      },
+      {
+        "date": "2026-10-08",
+        "member_id": "D07",
+        "auxiliary_units": 41990,
+        "driver_units": 71373
+      },
+      {
+        "date": "2026-10-08",
+        "member_id": "D08",
+        "auxiliary_units": 42275,
+        "driver_units": 71160
+      },
+      {
+        "date": "2026-10-08",
+        "member_id": "D09",
+        "auxiliary_units": 42056,
+        "driver_units": 71403
+      },
+      {
+        "date": "2026-10-08",
+        "member_id": "D10",
+        "auxiliary_units": 42344,
+        "driver_units": 71252
+      },
+      {
+        "date": "2026-10-08",
+        "member_id": "D11",
+        "auxiliary_units": 42513,
+        "driver_units": 70837
+      },
+      {
+        "date": "2026-10-08",
+        "member_id": "D12",
+        "auxiliary_units": 42194,
+        "driver_units": 71233
+      },
+      {
+        "date": "2026-10-08",
+        "member_id": "D13",
+        "auxiliary_units": 42267,
+        "driver_units": 71226
+      },
+      {
+        "date": "2026-10-08",
+        "member_id": "D14",
+        "auxiliary_units": 42206,
+        "driver_units": 71250
+      },
+      {
+        "date": "2026-10-09",
+        "member_id": "A01",
+        "auxiliary_units": 206366,
+        "driver_units": 0
+      },
+      {
+        "date": "2026-10-09",
+        "member_id": "A02",
+        "auxiliary_units": 107781,
+        "driver_units": 0
+      },
+      {
+        "date": "2026-10-09",
+        "member_id": "D01",
+        "auxiliary_units": 139348,
+        "driver_units": 73010
+      },
+      {
+        "date": "2026-10-09",
+        "member_id": "D02",
+        "auxiliary_units": 40498,
+        "driver_units": 71643
+      },
+      {
+        "date": "2026-10-09",
+        "member_id": "D03",
+        "auxiliary_units": 42582,
+        "driver_units": 71005
+      },
+      {
+        "date": "2026-10-09",
+        "member_id": "D04",
+        "auxiliary_units": 42099,
+        "driver_units": 71260
+      },
+      {
+        "date": "2026-10-09",
+        "member_id": "D05",
+        "auxiliary_units": 42314,
+        "driver_units": 71168
+      },
+      {
+        "date": "2026-10-09",
+        "member_id": "D06",
+        "auxiliary_units": 42209,
+        "driver_units": 71219
+      },
+      {
+        "date": "2026-10-09",
+        "member_id": "D07",
+        "auxiliary_units": 42265,
+        "driver_units": 71173
+      },
+      {
+        "date": "2026-10-09",
+        "member_id": "D08",
+        "auxiliary_units": 41966,
+        "driver_units": 71511
+      },
+      {
+        "date": "2026-10-09",
+        "member_id": "D09",
+        "auxiliary_units": 42002,
+        "driver_units": 71435
+      },
+      {
+        "date": "2026-10-09",
+        "member_id": "D10",
+        "auxiliary_units": 42307,
+        "driver_units": 71127
+      },
+      {
+        "date": "2026-10-09",
+        "member_id": "D11",
+        "auxiliary_units": 42224,
+        "driver_units": 71182
+      },
+      {
+        "date": "2026-10-09",
+        "member_id": "D12",
+        "auxiliary_units": 42072,
+        "driver_units": 71299
+      },
+      {
+        "date": "2026-10-09",
+        "member_id": "D13",
+        "auxiliary_units": 41876,
+        "driver_units": 71574
+      },
+      {
+        "date": "2026-10-09",
+        "member_id": "D14",
+        "auxiliary_units": 42091,
+        "driver_units": 71394
+      },
+      {
+        "date": "2026-10-10",
+        "member_id": "A01",
+        "auxiliary_units": 206423,
+        "driver_units": 0
+      },
+      {
+        "date": "2026-10-10",
+        "member_id": "A02",
+        "auxiliary_units": 107708,
+        "driver_units": 0
+      },
+      {
+        "date": "2026-10-10",
+        "member_id": "D01",
+        "auxiliary_units": 139352,
+        "driver_units": 72994
+      },
+      {
+        "date": "2026-10-10",
+        "member_id": "D02",
+        "auxiliary_units": 40531,
+        "driver_units": 71550
+      },
+      {
+        "date": "2026-10-10",
+        "member_id": "D03",
+        "auxiliary_units": 42124,
+        "driver_units": 71347
+      },
+      {
+        "date": "2026-10-10",
+        "member_id": "D04",
+        "auxiliary_units": 42490,
+        "driver_units": 70909
+      },
+      {
+        "date": "2026-10-10",
+        "member_id": "D05",
+        "auxiliary_units": 42246,
+        "driver_units": 71219
+      },
+      {
+        "date": "2026-10-10",
+        "member_id": "D06",
+        "auxiliary_units": 42126,
+        "driver_units": 71411
+      },
+      {
+        "date": "2026-10-10",
+        "member_id": "D07",
+        "auxiliary_units": 41992,
+        "driver_units": 71480
+      },
+      {
+        "date": "2026-10-10",
+        "member_id": "D08",
+        "auxiliary_units": 42301,
+        "driver_units": 71103
+      },
+      {
+        "date": "2026-10-10",
+        "member_id": "D09",
+        "auxiliary_units": 41868,
+        "driver_units": 71593
+      },
+      {
+        "date": "2026-10-10",
+        "member_id": "D10",
+        "auxiliary_units": 42240,
+        "driver_units": 71228
+      },
+      {
+        "date": "2026-10-10",
+        "member_id": "D11",
+        "auxiliary_units": 41949,
+        "driver_units": 71483
+      },
+      {
+        "date": "2026-10-10",
+        "member_id": "D12",
+        "auxiliary_units": 42242,
+        "driver_units": 71246
+      },
+      {
+        "date": "2026-10-10",
+        "member_id": "D13",
+        "auxiliary_units": 42018,
+        "driver_units": 71358
+      },
+      {
+        "date": "2026-10-10",
+        "member_id": "D14",
+        "auxiliary_units": 42390,
+        "driver_units": 71079
+      }
+    ]
+  }
+}

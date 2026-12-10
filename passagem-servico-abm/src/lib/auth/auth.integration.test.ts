@@ -1,0 +1,1261 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { Client } from "pg";
+import { GET as listAccountsRoute, POST as createAccountRoute } from "@/app/api/admin/accounts/route";
+import { PATCH as updateAccountRoute } from "@/app/api/admin/accounts/[id]/route";
+import { GET as getPersonnelOptionsRoute } from "@/app/api/personnel/options/route";
+import { POST as startGenerationRoute } from "@/app/api/admin/scale-generation/jobs/route";
+import { PATCH as transitionSavedGenerationRoute } from "@/app/api/admin/scale-generation/saved/[id]/route";
+import { GET as getSavedGenerationRoute } from "@/app/api/admin/scale-generation/saved/[id]/route";
+import { POST as decideSavedGenerationRoute } from "@/app/api/admin/scale-generation/saved/[id]/decision/route";
+import { GET as listSavedEventsRoute } from "@/app/api/admin/scale-generation/saved/[id]/events/route";
+import {
+  GET as listServicePassageDraftsRoute,
+  POST as createServicePassageDraftRoute,
+} from "@/app/api/service-passages/drafts/route";
+import {
+  GET as getServicePassageDraftRoute,
+  PUT as updateServicePassageDraftRoute,
+} from "@/app/api/service-passages/drafts/[id]/route";
+import { closePortalAuthPool, createPortalAuth } from "@/lib/auth/config";
+import { getAuth } from "@/lib/auth";
+import { closePersonnelPool } from "@/lib/personnel/database";
+import {
+  getSavedGeneration,
+  persistCompletedGenerationJob,
+} from "@/lib/duty-rosters/saved-generations";
+import { makeFictitiousScaleJob } from "@/lib/duty-rosters/test-fixtures";
+import type { SimulationCandidate } from "@/lib/duty-rosters/simulation";
+import { portalPermissions } from "@/lib/auth/permissions";
+import { requirePortalPermission } from "@/lib/auth/guard";
+import type { ServicePassageDraftData } from "@/lib/passage/draft-types";
+
+test("autenticação local, contas, permissões e auditoria usam sessões persistidas", async () => {
+  const previousNodeEnvironment = process.env.NODE_ENV;
+  const previousAdminFlag = process.env.ABM_DEV_ADMIN_ENABLED;
+  const previousOptions = process.env.PGOPTIONS;
+  Reflect.set(process.env, "NODE_ENV", "development");
+  process.env.ABM_DEV_ADMIN_ENABLED = "true";
+
+  const databaseUrl = process.env.DATABASE_URL;
+  assert.ok(databaseUrl, "Configure DATABASE_URL em .env.local.");
+  const parsedUrl = new URL(databaseUrl);
+  assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(parsedUrl.hostname));
+  assert.equal(parsedUrl.pathname, "/portal_abm_dev");
+
+  const schema = `test_auth_${randomUUID().replaceAll("-", "")}`;
+  const client = new Client({ connectionString: databaseUrl });
+  let createdSchema = false;
+  await client.connect();
+  try {
+    await client.query(`CREATE SCHEMA "${schema}"`);
+    createdSchema = true;
+    await client.query(`SET search_path TO "${schema}", public`);
+    for (const migration of [
+      "0002_shared_personnel.sql",
+      "0003_personnel_ranks.sql",
+      "0004_experimental_scale_drafts.sql",
+      "0005_duty_roster_administration.sql",
+      "0006_portal_authentication.sql",
+      "0007_experimental_roster_decisions.sql",
+      "0008_service_passage_drafts.sql",
+    ]) {
+      await client.query(
+        await readFile(
+          new URL(`../../../database/migrations/${migration}`, import.meta.url),
+          "utf8",
+        ),
+      );
+    }
+
+    process.env.PGOPTIONS = `-c search_path=${schema},public`;
+    const personnelId = randomUUID();
+    await client.query(
+      `INSERT INTO personnel (id, full_name, war_name, rank, entry_date)
+       VALUES ($1::uuid, 'Militar fictício de autenticação',
+               'FICTÍCIO ETAPA14', 'Cabo', '2020-01-01')`,
+      [personnelId],
+    );
+
+    const adminEmail = `admin-${randomUUID()}@local.test`;
+    const adminName = "FICTÍCIO Administrador de teste";
+    const adminPassword = `A-${randomUUID()}-senha-local`;
+    const bootstrapAuth = createPortalAuth({ bootstrap: true });
+    const bootstrapResult = await bootstrapAuth.api.signUpEmail({
+      body: {
+        email: adminEmail,
+        name: adminName,
+        password: adminPassword,
+      },
+    });
+    const adminId = bootstrapResult.user.id;
+    assert.equal(bootstrapResult.user.role, "portal_admin");
+
+    const runtimeAuth = getAuth();
+    const publicSignup = await runtimeAuth.handler(
+      authRequest("/sign-up/email", {
+        method: "POST",
+        body: {
+          email: `public-${randomUUID()}@local.test`,
+          name: "FICTÍCIO Cadastro público bloqueado",
+          password: `A-${randomUUID()}-senha-local`,
+        },
+      }),
+    );
+    assert.notEqual(publicSignup.status, 200);
+    assert.notEqual(publicSignup.status, 201);
+    const accountCountAfterSignupAttempt = await client.query<{ count: string }>(
+      "SELECT count(*)::text AS count FROM portal_auth_users",
+    );
+    assert.equal(accountCountAfterSignupAttempt.rows[0].count, "1");
+
+    const invalidLogin = await runtimeAuth.handler(
+      authRequest("/sign-in/email", {
+        method: "POST",
+        body: {
+          email: adminEmail,
+          password: "senha incorreta de teste",
+        },
+      }),
+    );
+    assert.equal(invalidLogin.status, 401);
+
+    const crossOriginLogin = await runtimeAuth.handler(
+      authRequest("/sign-in/email", {
+        method: "POST",
+        origin: "https://attacker.invalid",
+        fetchSite: "cross-site",
+        body: { email: adminEmail, password: adminPassword },
+      }),
+    );
+    assert.equal(crossOriginLogin.status, 403);
+
+    const firstAdminLogin = await runtimeAuth.handler(
+      authRequest("/sign-in/email", {
+        method: "POST",
+        body: { email: adminEmail, password: adminPassword },
+      }),
+    );
+    assert.equal(firstAdminLogin.status, 200);
+    const firstAdminCookie = cookieHeader(firstAdminLogin);
+    const cookieAttributes = firstAdminLogin.headers
+      .getSetCookie()
+      .join(";")
+      .toLowerCase();
+    assert.match(cookieAttributes, /httponly/);
+    assert.match(cookieAttributes, /samesite=lax/);
+    const firstAdminSession = await runtimeAuth.api.getSession({
+      headers: sessionHeaders(firstAdminCookie),
+    });
+    assert.equal(firstAdminSession?.user.id, adminId);
+    assert.equal(firstAdminSession?.user.role, "portal_admin");
+
+    const signOutResponse = await runtimeAuth.handler(
+      authRequest("/sign-out", {
+        method: "POST",
+        cookie: firstAdminCookie,
+        body: {},
+      }),
+    );
+    assert.equal(signOutResponse.status, 200);
+    assert.equal(
+      await runtimeAuth.api.getSession({
+        headers: sessionHeaders(firstAdminCookie),
+      }),
+      null,
+    );
+
+    const adminLogin = await runtimeAuth.handler(
+      authRequest("/sign-in/email", {
+        method: "POST",
+        body: { email: adminEmail, password: adminPassword },
+      }),
+    );
+    assert.equal(adminLogin.status, 200);
+    const adminCookie = cookieHeader(adminLogin);
+    const adminHeaders = sessionHeaders(adminCookie);
+
+    const noSessionAccounts = await listAccountsRoute(
+      localApiRequest("/api/admin/accounts"),
+    );
+    assert.equal(noSessionAccounts.status, 401);
+    const noSessionGeneration = await startGenerationRoute(
+      localApiRequest("/api/admin/scale-generation/jobs", {
+        method: "POST",
+        body: {},
+      }),
+    );
+    assert.equal(noSessionGeneration.status, 401);
+    const noSessionDecision = await decideSavedGenerationRoute(
+      localApiRequest("/api/admin/scale-generation/saved/test/decision", {
+        method: "POST",
+        body: {},
+      }),
+      { params: Promise.resolve({ id: "invalid" }) },
+    );
+    assert.equal(noSessionDecision.status, 401);
+
+    const adminAccess = await requirePortalPermission(
+      localApiRequest("/api/admin/accounts", { headers: adminHeaders }),
+      portalPermissions.accounts.manage,
+    );
+    assert.ok(!(adminAccess instanceof Response));
+    if (adminAccess instanceof Response) return;
+    assert.equal(adminAccess.id, adminId);
+
+    const accountEmail = `viewer-${randomUUID()}@local.test`;
+    const accountPassword = `V-${randomUUID()}-senha-local`;
+    const createdAccountResponse = await createAccountRoute(
+      localApiRequest("/api/admin/accounts", {
+        method: "POST",
+        headers: adminHeaders,
+        body: {
+          name: "FICTÍCIO Usuário de consulta",
+          email: accountEmail,
+          password: accountPassword,
+          role: "viewer",
+          personnelId,
+        },
+      }),
+    );
+    assert.equal(createdAccountResponse.status, 201);
+    const createdAccountBody = (await createdAccountResponse.json()) as {
+      data: {
+        id: string;
+        role: string;
+        active: boolean;
+        personnelId: string | null;
+        personnelName: string | null;
+      };
+    };
+    const viewerId = createdAccountBody.data.id;
+    assert.equal(createdAccountBody.data.role, "viewer");
+    assert.equal(createdAccountBody.data.active, true);
+    assert.equal(createdAccountBody.data.personnelId, personnelId);
+    assert.equal(createdAccountBody.data.personnelName, "FICTÍCIO ETAPA14");
+
+    const viewerLogin = await runtimeAuth.handler(
+      authRequest("/sign-in/email", {
+        method: "POST",
+        body: { email: accountEmail, password: accountPassword },
+      }),
+    );
+    assert.equal(viewerLogin.status, 200);
+    const viewerCookie = cookieHeader(viewerLogin);
+    const viewerHeaders = sessionHeaders(viewerCookie);
+
+    const unauthenticatedDraftList = await listServicePassageDraftsRoute(
+      localApiRequest("/api/service-passages/drafts"),
+    );
+    assert.equal(unauthenticatedDraftList.status, 401);
+    const unauthenticatedDraftCreate = await createServicePassageDraftRoute(
+      localApiRequest("/api/service-passages/drafts", {
+        method: "POST",
+        body: {
+          idempotencyKey: randomUUID(),
+          data: makeServicePassageDraftData(personnelId),
+        },
+      }),
+    );
+    assert.equal(unauthenticatedDraftCreate.status, 401);
+
+    const passageDraftData = makeServicePassageDraftData(personnelId);
+    const viewerCreationKey = randomUUID();
+    const viewerDraftCreationRequests = await Promise.all([
+      createServicePassageDraftRoute(
+        localApiRequest("/api/service-passages/drafts", {
+          method: "POST",
+          headers: viewerHeaders,
+          body: {
+            idempotencyKey: viewerCreationKey,
+            data: passageDraftData,
+          },
+        }),
+      ),
+      createServicePassageDraftRoute(
+        localApiRequest("/api/service-passages/drafts", {
+          method: "POST",
+          headers: viewerHeaders,
+          body: {
+            idempotencyKey: viewerCreationKey,
+            data: passageDraftData,
+          },
+        }),
+      ),
+    ]);
+    assert.deepEqual(
+      viewerDraftCreationRequests.map(({ status }) => status).sort(),
+      [200, 201],
+    );
+    const viewerDraftCreationResults = await Promise.all(
+      viewerDraftCreationRequests.map(async (response) => ({
+        status: response.status,
+        result: (await response.json()) as {
+          data: {
+            id: string;
+            draftVersion: number;
+            data: ServicePassageDraftData;
+          };
+          created: boolean;
+          replayed: boolean;
+        },
+      })),
+    );
+    const viewerDraftResult = viewerDraftCreationResults.find(
+      ({ result }) => result.created,
+    );
+    const concurrentReplay = viewerDraftCreationResults.find(
+      ({ result }) => result.replayed,
+    );
+    assert.ok(viewerDraftResult);
+    assert.ok(concurrentReplay);
+    const viewerDraftId = viewerDraftResult.result.data.id;
+    assert.equal(concurrentReplay.result.data.id, viewerDraftId);
+    assert.equal(viewerDraftResult.result.data.draftVersion, 1);
+    assert.deepEqual(viewerDraftResult.result.data.data, passageDraftData);
+
+    const idempotentDraftCreate = await createServicePassageDraftRoute(
+      localApiRequest("/api/service-passages/drafts", {
+        method: "POST",
+        headers: viewerHeaders,
+        body: {
+          idempotencyKey: viewerCreationKey,
+          data: passageDraftData,
+        },
+      }),
+    );
+    assert.equal(idempotentDraftCreate.status, 200);
+    const idempotentDraftResult = (await idempotentDraftCreate.json()) as {
+      data: { id: string };
+      created: boolean;
+      replayed: boolean;
+    };
+    assert.equal(idempotentDraftResult.data.id, viewerDraftId);
+    assert.equal(idempotentDraftResult.created, false);
+    assert.equal(idempotentDraftResult.replayed, true);
+
+    const conflictingDraftCreate = await createServicePassageDraftRoute(
+      localApiRequest("/api/service-passages/drafts", {
+        method: "POST",
+        headers: viewerHeaders,
+        body: {
+          idempotencyKey: viewerCreationKey,
+          data: {
+            ...passageDraftData,
+            generalData: {
+              ...passageDraftData.generalData,
+              officerName: "Oficial externo fictício revisado",
+            },
+          },
+        },
+      }),
+    );
+    assert.equal(conflictingDraftCreate.status, 409);
+
+    const adminDraftCreate = await createServicePassageDraftRoute(
+      localApiRequest("/api/service-passages/drafts", {
+        method: "POST",
+        headers: adminHeaders,
+        body: {
+          idempotencyKey: randomUUID(),
+          data: passageDraftData,
+        },
+      }),
+    );
+    assert.equal(adminDraftCreate.status, 201);
+    const adminDraftResult = (await adminDraftCreate.json()) as {
+      data: { id: string };
+    };
+
+    const viewerDraftListResponse = await listServicePassageDraftsRoute(
+      localApiRequest("/api/service-passages/drafts", {
+        headers: viewerHeaders,
+      }),
+    );
+    assert.equal(viewerDraftListResponse.status, 200);
+    const viewerDraftList = (await viewerDraftListResponse.json()) as {
+      data: Array<{ id: string }>;
+    };
+    assert.deepEqual(
+      viewerDraftList.data.map(({ id }) => id),
+      [viewerDraftId],
+    );
+
+    const viewerCannotReadAdminDraft = await getServicePassageDraftRoute(
+      localApiRequest(
+        `/api/service-passages/drafts/${adminDraftResult.data.id}`,
+        { headers: viewerHeaders },
+      ),
+      { params: Promise.resolve({ id: adminDraftResult.data.id }) },
+    );
+    assert.equal(viewerCannotReadAdminDraft.status, 403);
+
+    const viewerCannotUpdateAdminDraft = await updateServicePassageDraftRoute(
+      localApiRequest(
+        `/api/service-passages/drafts/${adminDraftResult.data.id}`,
+        {
+          method: "PUT",
+          headers: viewerHeaders,
+          body: { expectedVersion: 1, data: passageDraftData },
+        },
+      ),
+      { params: Promise.resolve({ id: adminDraftResult.data.id }) },
+    );
+    assert.equal(viewerCannotUpdateAdminDraft.status, 403);
+
+    const adminCanReadViewerDraft = await getServicePassageDraftRoute(
+      localApiRequest(`/api/service-passages/drafts/${viewerDraftId}`, {
+        headers: adminHeaders,
+      }),
+      { params: Promise.resolve({ id: viewerDraftId }) },
+    );
+    assert.equal(adminCanReadViewerDraft.status, 200);
+
+    const adminCannotUpdateViewerDraft = await updateServicePassageDraftRoute(
+      localApiRequest(`/api/service-passages/drafts/${viewerDraftId}`, {
+        method: "PUT",
+        headers: adminHeaders,
+        body: { expectedVersion: 1, data: passageDraftData },
+      }),
+      { params: Promise.resolve({ id: viewerDraftId }) },
+    );
+    assert.equal(adminCannotUpdateViewerDraft.status, 403);
+
+    const editedPassageDraftData: ServicePassageDraftData = {
+      ...passageDraftData,
+      vehicleData: {
+        ...passageDraftData.vehicleData,
+        "APS-112": {
+          ...passageDraftData.vehicleData["APS-112"],
+          notes: "Observação fictícia atualizada.",
+        },
+      },
+    };
+    const concurrentAlternativeData: ServicePassageDraftData = {
+      ...passageDraftData,
+      vehicleData: {
+        ...passageDraftData.vehicleData,
+        "APS-112": {
+          ...passageDraftData.vehicleData["APS-112"],
+          notes: "Observação concorrente fictícia.",
+        },
+      },
+    };
+    const submitConcurrentUpdate = (data: ServicePassageDraftData) =>
+      updateServicePassageDraftRoute(
+        localApiRequest(`/api/service-passages/drafts/${viewerDraftId}`, {
+          method: "PUT",
+          headers: viewerHeaders,
+          body: { expectedVersion: 1, data },
+        }),
+        { params: Promise.resolve({ id: viewerDraftId }) },
+      );
+    const concurrentUpdates = await Promise.all([
+      submitConcurrentUpdate(editedPassageDraftData),
+      submitConcurrentUpdate(concurrentAlternativeData),
+    ]);
+    assert.deepEqual(
+      concurrentUpdates.map(({ status }) => status).sort(),
+      [200, 409],
+    );
+    const successfulUpdate = concurrentUpdates.find(
+      ({ status }) => status === 200,
+    );
+    assert.ok(successfulUpdate);
+    const viewerDraftUpdatedResult = (await successfulUpdate.json()) as {
+      data: { draftVersion: number; data: ServicePassageDraftData };
+    };
+    assert.equal(viewerDraftUpdatedResult.data.draftVersion, 2);
+    assert.ok(
+      [
+        editedPassageDraftData.vehicleData["APS-112"].notes,
+        concurrentAlternativeData.vehicleData["APS-112"].notes,
+      ].includes(
+        viewerDraftUpdatedResult.data.data.vehicleData["APS-112"].notes,
+      ),
+    );
+    const persistedDraftData = viewerDraftUpdatedResult.data.data;
+
+    const staleDraftUpdate = await updateServicePassageDraftRoute(
+      localApiRequest(`/api/service-passages/drafts/${viewerDraftId}`, {
+        method: "PUT",
+        headers: viewerHeaders,
+        body: { expectedVersion: 1, data: passageDraftData },
+      }),
+      { params: Promise.resolve({ id: viewerDraftId }) },
+    );
+    assert.equal(staleDraftUpdate.status, 409);
+
+    const persistedOwner = await client.query<{
+      createdBy: string;
+      updatedBy: string;
+    }>(
+      `SELECT created_by::text AS "createdBy", updated_by::text AS "updatedBy"
+       FROM service_passage_drafts
+       WHERE id = $1::uuid`,
+      [viewerDraftId],
+    );
+    assert.equal(persistedOwner.rows[0].createdBy, viewerId);
+    assert.equal(persistedOwner.rows[0].updatedBy, viewerId);
+    const persistedPersonnelReferences = await client.query<{
+      role: string;
+      personnelId: string;
+    }>(
+      `SELECT role, personnel_id::text AS "personnelId"
+       FROM service_passage_draft_personnel_refs
+       WHERE draft_id = $1::uuid
+       ORDER BY reference_key`,
+      [viewerDraftId],
+    );
+    assert.equal(persistedPersonnelReferences.rowCount, 3);
+    assert.ok(
+      persistedPersonnelReferences.rows.every(
+        ({ personnelId: referencedId }) => referencedId === personnelId,
+      ),
+    );
+
+    await closePersonnelPool();
+    const recoveredDraft = await getServicePassageDraftRoute(
+      localApiRequest(`/api/service-passages/drafts/${viewerDraftId}`, {
+        headers: viewerHeaders,
+      }),
+      { params: Promise.resolve({ id: viewerDraftId }) },
+    );
+    assert.equal(recoveredDraft.status, 200);
+    const recoveredDraftResult = (await recoveredDraft.json()) as {
+      data: { draftVersion: number; data: ServicePassageDraftData };
+    };
+    assert.equal(recoveredDraftResult.data.draftVersion, 2);
+    assert.deepEqual(recoveredDraftResult.data.data, persistedDraftData);
+
+    const deniedAccounts = await listAccountsRoute(
+      localApiRequest("/api/admin/accounts", { headers: viewerHeaders }),
+    );
+    assert.equal(deniedAccounts.status, 403);
+    const permittedPersonnel = await getPersonnelOptionsRoute(
+      localApiRequest(
+        "/api/personnel/options?date=2026-11-13",
+        { headers: viewerHeaders },
+      ),
+    );
+    assert.equal(permittedPersonnel.status, 200);
+    const personnelResponse = (await permittedPersonnel.json()) as {
+      data: Array<Record<string, unknown>>;
+    };
+    const selectedOption = personnelResponse.data.find(
+      (option) => option.id === personnelId,
+    );
+    assert.ok(selectedOption);
+    assert.deepEqual(
+      Object.keys(selectedOption).sort(),
+      [
+        "active",
+        "canAuxiliary",
+        "canDriver",
+        "category",
+        "fullName",
+        "id",
+        "name",
+        "rank",
+      ].sort(),
+    );
+
+    const viewerDeniedGeneration = await startGenerationRoute(
+      localApiRequest("/api/admin/scale-generation/jobs", {
+        method: "POST",
+        headers: viewerHeaders,
+        body: {},
+      }),
+    );
+    assert.equal(viewerDeniedGeneration.status, 403);
+
+    const csrfDenied = await createAccountRoute(
+      localApiRequest("/api/admin/accounts", {
+        method: "POST",
+        headers: {
+          ...Object.fromEntries(adminHeaders.entries()),
+          origin: "https://attacker.invalid",
+          "sec-fetch-site": "cross-site",
+        },
+        body: {},
+      }),
+    );
+    assert.equal(csrfDenied.status, 403);
+
+    const roleUpdatedResponse = await updateAccountRoute(
+      localApiRequest(`/api/admin/accounts/${viewerId}`, {
+        method: "PATCH",
+        headers: adminHeaders,
+        body: { role: "scale_manager" },
+      }),
+      { params: Promise.resolve({ id: viewerId }) },
+    );
+    assert.equal(roleUpdatedResponse.status, 200);
+    const updatedViewerSession = await runtimeAuth.api.getSession({
+      headers: viewerHeaders,
+    });
+    assert.equal(updatedViewerSession?.user.role, "scale_manager");
+
+    const candidates = await insertFictitiousCandidates(client);
+    const databaseGenerationTime = await client.query<{
+      generatedAt: Date;
+    }>("SELECT now() + interval '1 second' AS \"generatedAt\"");
+    const jobForAudit = {
+      ...makeFictitiousScaleJob(candidates),
+      updatedAt: databaseGenerationTime.rows[0].generatedAt.toISOString(),
+    };
+    const saved = await persistCompletedGenerationJob(jobForAudit);
+    const transitionResponse = await transitionSavedGenerationRoute(
+      localApiRequest(`/api/admin/scale-generation/saved/${saved.draft.id}`, {
+        method: "PATCH",
+        headers: adminHeaders,
+        body: {
+          toStatus: "in_review",
+          expectedVersion: 1,
+          idempotencyKey: randomUUID(),
+          observation: "Revisão fictícia autenticada.",
+        },
+      }),
+      { params: Promise.resolve({ id: saved.draft.id }) },
+    );
+    assert.equal(transitionResponse.status, 200);
+    const requestDecisionResponse = await transitionSavedGenerationRoute(
+      localApiRequest(`/api/admin/scale-generation/saved/${saved.draft.id}`, {
+        method: "PATCH",
+        headers: adminHeaders,
+        body: {
+          toStatus: "awaiting_approval",
+          expectedVersion: 2,
+          idempotencyKey: randomUUID(),
+          observation: "Solicitação de decisão fictícia.",
+        },
+      }),
+      { params: Promise.resolve({ id: saved.draft.id }) },
+    );
+    assert.equal(requestDecisionResponse.status, 200);
+
+    const managerDeniedDecision = await decideSavedGenerationRoute(
+      localApiRequest(
+        `/api/admin/scale-generation/saved/${saved.draft.id}/decision`,
+        {
+          method: "POST",
+          headers: viewerHeaders,
+          body: {
+            decision: "rejected",
+            expectedVersion: 3,
+            idempotencyKey: randomUUID(),
+            justification: "Tentativa não autorizada de rejeição.",
+          },
+        },
+      ),
+      { params: Promise.resolve({ id: saved.draft.id }) },
+    );
+    assert.equal(managerDeniedDecision.status, 403);
+
+    const detailBeforeDecisionResponse = await getSavedGenerationRoute(
+      localApiRequest(
+        `/api/admin/scale-generation/saved/${saved.draft.id}`,
+        { headers: adminHeaders },
+      ),
+      { params: Promise.resolve({ id: saved.draft.id }) },
+    );
+    assert.equal(detailBeforeDecisionResponse.status, 200);
+    const detailBeforeDecision = (await detailBeforeDecisionResponse.json()) as {
+      data: {
+        administrativeStatus: string;
+        draftVersion: number;
+        mathematicalStatus: string;
+        result: unknown;
+        preparation: {
+          experimentalApprovalReady: boolean;
+          periodConflictCount: number;
+          restConflictCount: number;
+          personnelMayHaveChanged: boolean;
+        };
+      };
+    };
+    assert.equal(
+      detailBeforeDecision.data.preparation.experimentalApprovalReady,
+      true,
+      JSON.stringify(detailBeforeDecision.data.preparation),
+    );
+    assert.equal(detailBeforeDecision.data.preparation.periodConflictCount, 0);
+    assert.equal(detailBeforeDecision.data.preparation.restConflictCount, 0);
+    const originalResult = JSON.stringify(detailBeforeDecision.data.result);
+    const staleApproval = await decideSavedGenerationRoute(
+      localApiRequest(
+        `/api/admin/scale-generation/saved/${saved.draft.id}/decision`,
+        {
+          method: "POST",
+          headers: adminHeaders,
+          body: {
+            decision: "approved",
+            expectedVersion: 2,
+            idempotencyKey: randomUUID(),
+            justification: "Teste de versão desatualizada.",
+          },
+        },
+      ),
+      { params: Promise.resolve({ id: saved.draft.id }) },
+    );
+    assert.equal(staleApproval.status, 409);
+
+    const approvalBody = {
+      decision: "approved" as const,
+      expectedVersion: 3,
+      idempotencyKey: randomUUID(),
+      justification: "Resultado fictício revisado para teste local.",
+    };
+    const submitApproval = () =>
+      decideSavedGenerationRoute(
+        localApiRequest(
+          `/api/admin/scale-generation/saved/${saved.draft.id}/decision`,
+          {
+            method: "POST",
+            headers: adminHeaders,
+            body: approvalBody,
+          },
+        ),
+        { params: Promise.resolve({ id: saved.draft.id }) },
+      );
+    const concurrentApprovals = await Promise.all([
+      submitApproval(),
+      submitApproval(),
+    ]);
+    assert.deepEqual(
+      concurrentApprovals.map((response) => response.status),
+      [200, 200],
+    );
+    const concurrentApprovalBodies = await Promise.all(
+      concurrentApprovals.map((response) => response.json()),
+    ) as Array<{ data: { replayed: boolean; event: { actorId: string | null } } }>;
+    assert.deepEqual(
+      concurrentApprovalBodies.map((body) => body.data.replayed).sort(),
+      [false, true],
+    );
+    assert.ok(
+      concurrentApprovalBodies.every(
+        (body) => body.data.event.actorId === adminId,
+      ),
+    );
+    const persistedApproval = await client.query<{
+      decision: string;
+      draftVersion: number;
+      resultVersion: number;
+      mathematicalStatus: string;
+      actorId: string;
+      publicationEnabled: string;
+      experimentalApprovalReady: string;
+    }>(
+      `SELECT
+         decision,
+         draft_version AS "draftVersion",
+         result_version AS "resultVersion",
+         mathematical_status AS "mathematicalStatus",
+         actor_id AS "actorId",
+         readiness_snapshot->>'publicationEnabled' AS "publicationEnabled",
+         readiness_snapshot->>'experimentalApprovalReady' AS "experimentalApprovalReady"
+       FROM duty_roster_draft_experimental_decisions
+       WHERE draft_id = $1::uuid`,
+      [saved.draft.id],
+    );
+    assert.deepEqual(persistedApproval.rows[0], {
+      decision: "approved",
+      draftVersion: 3,
+      resultVersion: 1,
+      mathematicalStatus: "FEASIBLE",
+      actorId: adminId,
+      publicationEnabled: "false",
+      experimentalApprovalReady: "true",
+    });
+    await assert.rejects(
+      client.query(
+        `UPDATE duty_roster_draft_experimental_decisions
+         SET decision = 'rejected'
+         WHERE draft_id = $1::uuid`,
+        [saved.draft.id],
+      ),
+      /decisões experimentais são imutáveis/,
+    );
+    await assert.rejects(
+      client.query(
+        `DELETE FROM duty_roster_draft_experimental_decisions
+         WHERE draft_id = $1::uuid`,
+        [saved.draft.id],
+      ),
+      /decisões experimentais são imutáveis/,
+    );
+    const replayApproval = await submitApproval();
+    assert.equal(replayApproval.status, 200);
+    const replayApprovalBody = (await replayApproval.json()) as {
+      data: { replayed: boolean };
+    };
+    assert.equal(replayApprovalBody.data.replayed, true);
+
+    const conflictingReplay = await decideSavedGenerationRoute(
+      localApiRequest(
+        `/api/admin/scale-generation/saved/${saved.draft.id}/decision`,
+        {
+          method: "POST",
+          headers: adminHeaders,
+          body: {
+            ...approvalBody,
+            justification: "Outra justificativa para a mesma chave.",
+          },
+        },
+      ),
+      { params: Promise.resolve({ id: saved.draft.id }) },
+    );
+    assert.equal(conflictingReplay.status, 409);
+
+    const detailAfterDecisionResponse = await getSavedGenerationRoute(
+      localApiRequest(
+        `/api/admin/scale-generation/saved/${saved.draft.id}`,
+        { headers: adminHeaders },
+      ),
+      { params: Promise.resolve({ id: saved.draft.id }) },
+    );
+    const detailAfterDecision = (await detailAfterDecisionResponse.json()) as {
+      data: {
+        administrativeStatus: string;
+        draftVersion: number;
+        mathematicalStatus: string;
+        experimentalDecision: string | null;
+        result: unknown;
+      };
+    };
+    assert.equal(detailAfterDecisionResponse.status, 200);
+    assert.equal(detailAfterDecision.data.administrativeStatus, "awaiting_approval");
+    assert.equal(detailAfterDecision.data.draftVersion, 3);
+    assert.equal(detailAfterDecision.data.mathematicalStatus, "FEASIBLE");
+    assert.equal(detailAfterDecision.data.experimentalDecision, "approved");
+    assert.equal(JSON.stringify(detailAfterDecision.data.result), originalResult);
+    await closePersonnelPool();
+    const recoveredDecision = await getSavedGeneration(saved.draft.id);
+    assert.equal(recoveredDecision.experimentalDecision, "approved");
+    assert.equal(recoveredDecision.mathematicalStatus, "FEASIBLE");
+    assert.equal(JSON.stringify(recoveredDecision.result), originalResult);
+
+    const overlappingSaved = await persistCompletedGenerationJob(
+      makeFictitiousScaleJob(candidates),
+    );
+    for (const [toStatus, expectedVersion] of [
+      ["in_review", 1],
+      ["awaiting_approval", 2],
+    ] as const) {
+      const transition = await transitionSavedGenerationRoute(
+        localApiRequest(
+          `/api/admin/scale-generation/saved/${overlappingSaved.draft.id}`,
+          {
+            method: "PATCH",
+            headers: adminHeaders,
+            body: {
+              toStatus,
+              expectedVersion,
+              idempotencyKey: randomUUID(),
+              observation: "Teste fictício de conflito entre rascunhos.",
+            },
+          },
+        ),
+        { params: Promise.resolve({ id: overlappingSaved.draft.id }) },
+      );
+      assert.equal(transition.status, 200);
+    }
+    const overlappingDetailResponse = await getSavedGenerationRoute(
+      localApiRequest(
+        `/api/admin/scale-generation/saved/${overlappingSaved.draft.id}`,
+        { headers: adminHeaders },
+      ),
+      { params: Promise.resolve({ id: overlappingSaved.draft.id }) },
+    );
+    const overlappingDetail = (await overlappingDetailResponse.json()) as {
+      data: {
+        draftVersion: number;
+        preparation: {
+          experimentalApprovalReady: boolean;
+          periodConflictCount: number;
+          restConflictCount: number;
+        };
+      };
+    };
+    assert.equal(overlappingDetail.data.preparation.experimentalApprovalReady, false);
+    assert.ok(overlappingDetail.data.preparation.periodConflictCount > 0);
+    assert.ok(overlappingDetail.data.preparation.restConflictCount > 0);
+    const blockedApproval = await decideSavedGenerationRoute(
+      localApiRequest(
+        `/api/admin/scale-generation/saved/${overlappingSaved.draft.id}/decision`,
+        {
+          method: "POST",
+          headers: adminHeaders,
+          body: {
+            decision: "approved",
+            expectedVersion: overlappingDetail.data.draftVersion,
+            idempotencyKey: randomUUID(),
+            justification: "Teste de bloqueio obrigatório em conflito.",
+          },
+        },
+      ),
+      { params: Promise.resolve({ id: overlappingSaved.draft.id }) },
+    );
+    assert.equal(blockedApproval.status, 409);
+    const rejectedWithConflict = await decideSavedGenerationRoute(
+      localApiRequest(
+        `/api/admin/scale-generation/saved/${overlappingSaved.draft.id}/decision`,
+        {
+          method: "POST",
+          headers: adminHeaders,
+          body: {
+            decision: "rejected",
+            expectedVersion: overlappingDetail.data.draftVersion,
+            idempotencyKey: randomUUID(),
+            justification: "Rejeição fictícia apesar dos conflitos.",
+          },
+        },
+      ),
+      { params: Promise.resolve({ id: overlappingSaved.draft.id }) },
+    );
+    assert.equal(rejectedWithConflict.status, 200);
+    const rejectedBody = (await rejectedWithConflict.json()) as {
+      data: { event: { decision: string; actorId: string | null } };
+    };
+    assert.equal(rejectedBody.data.event.decision, "rejected");
+    assert.equal(rejectedBody.data.event.actorId, adminId);
+
+    const eventsResponse = await listSavedEventsRoute(
+      localApiRequest(
+        `/api/admin/scale-generation/saved/${saved.draft.id}/events`,
+        { headers: adminHeaders },
+      ),
+      { params: Promise.resolve({ id: saved.draft.id }) },
+    );
+    assert.equal(eventsResponse.status, 200);
+    const eventsBody = (await eventsResponse.json()) as {
+      data: Array<{
+        eventType: string;
+        decision: string | null;
+        actorKind: string;
+        actorId: string | null;
+        actorLabel: string | null;
+      }>;
+    };
+    assert.equal(eventsBody.data.length, 3);
+    assert.equal(eventsBody.data[0].actorKind, "authenticated");
+    assert.equal(eventsBody.data[0].actorId, adminId);
+    assert.equal(
+      eventsBody.data[0].actorLabel,
+      `${adminName} (${adminEmail})`,
+    );
+    assert.equal(eventsBody.data[2].eventType, "experimental_decision");
+    assert.equal(eventsBody.data[2].decision, "approved");
+
+    const deactivateResponse = await updateAccountRoute(
+      localApiRequest(`/api/admin/accounts/${viewerId}`, {
+        method: "PATCH",
+        headers: adminHeaders,
+        body: { active: false },
+      }),
+      { params: Promise.resolve({ id: viewerId }) },
+    );
+    assert.equal(deactivateResponse.status, 200);
+    assert.equal(
+      await runtimeAuth.api.getSession({ headers: viewerHeaders }),
+      null,
+    );
+    await client.query("DELETE FROM portal_auth_rate_limits");
+    const inactiveLogin = await runtimeAuth.handler(
+      authRequest("/sign-in/email", {
+        method: "POST",
+        body: { email: accountEmail, password: accountPassword },
+      }),
+    );
+    assert.equal(inactiveLogin.status, 403);
+
+    const reactivateResponse = await updateAccountRoute(
+      localApiRequest(`/api/admin/accounts/${viewerId}`, {
+        method: "PATCH",
+        headers: adminHeaders,
+        body: { active: true },
+      }),
+      { params: Promise.resolve({ id: viewerId }) },
+    );
+    assert.equal(reactivateResponse.status, 200);
+
+    await client.query("DELETE FROM portal_auth_rate_limits");
+    const activeAgainLogin = await runtimeAuth.handler(
+      authRequest("/sign-in/email", {
+        method: "POST",
+        body: { email: accountEmail, password: accountPassword },
+      }),
+    );
+    assert.equal(activeAgainLogin.status, 200);
+    const activeAgainCookie = cookieHeader(activeAgainLogin);
+    await client.query(
+      `UPDATE portal_auth_sessions
+       SET expires_at = now() - interval '1 minute'
+       WHERE user_id = $1::uuid`,
+      [viewerId],
+    );
+    assert.equal(
+      await runtimeAuth.api.getSession({
+        headers: sessionHeaders(activeAgainCookie),
+      }),
+      null,
+    );
+
+    const selfDowngrade = await updateAccountRoute(
+      localApiRequest(`/api/admin/accounts/${adminId}`, {
+        method: "PATCH",
+        headers: adminHeaders,
+        body: { role: "viewer" },
+      }),
+      { params: Promise.resolve({ id: adminId }) },
+    );
+    assert.equal(selfDowngrade.status, 409);
+
+    await client.query("DELETE FROM portal_auth_rate_limits");
+    const rateLimitedAttempts = [];
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      rateLimitedAttempts.push(
+        await runtimeAuth.handler(
+          authRequest("/sign-in/email", {
+            method: "POST",
+            body: {
+              email: `invalid-${randomUUID()}@local.test`,
+              password: `X-${randomUUID()}-senha-local`,
+            },
+          }),
+        ),
+      );
+    }
+    assert.equal(rateLimitedAttempts[5].status, 429);
+  } finally {
+    await closePersonnelPool();
+    await closePortalAuthPool();
+    if (previousOptions === undefined) delete process.env.PGOPTIONS;
+    else process.env.PGOPTIONS = previousOptions;
+    if (previousAdminFlag === undefined) delete process.env.ABM_DEV_ADMIN_ENABLED;
+    else process.env.ABM_DEV_ADMIN_ENABLED = previousAdminFlag;
+    if (previousNodeEnvironment === undefined) {
+      Reflect.deleteProperty(process.env, "NODE_ENV");
+    } else {
+      Reflect.set(process.env, "NODE_ENV", previousNodeEnvironment);
+    }
+    if (createdSchema) await client.query(`DROP SCHEMA "${schema}" CASCADE`);
+    await client.end();
+  }
+});
+
+function makeServicePassageDraftData(
+  personnelId: string,
+): ServicePassageDraftData {
+  const personnelName = "Militar fictício de autenticação";
+  const personnelWarName = "FICTÍCIO ETAPA14";
+  const fueling: ServicePassageDraftData["fuelings"]["entries"][number] = {
+    id: 1,
+    vehicleId: "APS-112",
+    date: "2026-11-13",
+    time: "09:30",
+    responsible: personnelWarName,
+    responsibleId: personnelId,
+    responsibleFullName: personnelName,
+    responsibleRank: "Cabo",
+    responsibleCategory: "enlisted",
+    odometer: 1005,
+    liters: 2.5,
+    amount: 15.75,
+    balance: 0,
+    receiptName: "comprovante-ficticio.jpg",
+  };
+
+  return {
+    schemaVersion: 1,
+    currentStep: 3,
+    highestUnlockedStep: 3,
+    generalData: {
+      startDate: "2026-11-13",
+      startTime: "08:00",
+      endDate: "2026-11-14",
+      endTime: "08:00",
+      officerName: "Oficial externo fictício",
+      officerId: null,
+      officerSource: "external",
+      officerFullName: null,
+      officerRank: null,
+      officerCategory: null,
+      auxiliaryName: personnelWarName,
+      auxiliaryId: personnelId,
+      auxiliaryFullName: personnelName,
+      auxiliaryRank: "Cabo",
+      auxiliaryCategory: "enlisted",
+      driverName: personnelWarName,
+      driverId: personnelId,
+      driverFullName: personnelName,
+      driverRank: "Cabo",
+      driverCategory: "enlisted",
+    },
+    vehicleData: {
+      "APS-112": {
+        status: "Operacional",
+        initialOdometer: "1000",
+        finalOdometer: "1012",
+        tankLevel: "Meio tanque",
+        notes: "Viatura fictícia em condições de uso.",
+      },
+      "AR-99": {
+        status: "Baixada",
+        initialOdometer: "",
+        finalOdometer: "",
+        tankLevel: "",
+        notes: "Aguardando reparo fictício.",
+      },
+    },
+    fuelings: {
+      entries: [fueling],
+      current: {
+        id: 0,
+        vehicleId: "",
+        date: "2026-11-13",
+        time: "",
+        responsible: "",
+        responsibleId: null,
+        responsibleFullName: null,
+        responsibleRank: null,
+        responsibleCategory: null,
+        odometer: "",
+        liters: "",
+        amount: "",
+        balance: "",
+        receiptName: "",
+      },
+      nextId: 2,
+    },
+    alterations: {
+      occurrences: [
+        {
+          id: 1,
+          isNoChange: false,
+          category: "Viaturas",
+          date: "2026-11-13",
+          time: "10:00",
+          description: "Registro de ocorrência fictícia.",
+        },
+      ],
+      current: {
+        category: "Patrimônio",
+        date: "",
+        time: "",
+        description: "Rascunho parcial de ocorrência fictícia.",
+      },
+      actionsBySector: {
+        Frota: "Verificar o item fictício.",
+        Patrimônio: "",
+        Pessoal: "",
+      },
+      nextId: 2,
+    },
+  };
+}
+
+function authRequest(
+  path: string,
+  options: {
+    method: "GET" | "POST";
+    body?: unknown;
+    cookie?: string;
+    origin?: string;
+    fetchSite?: string;
+  },
+) {
+  const headers = new Headers({
+    host: "localhost:3000",
+    origin: options.origin ?? "http://localhost:3000",
+    "sec-fetch-site": options.fetchSite ?? "same-origin",
+    "x-abm-client-ip": "127.0.0.1",
+  });
+  if (options.body !== undefined) {
+    headers.set("content-type", "application/json");
+  }
+  if (options.cookie) headers.set("cookie", options.cookie);
+  return new Request(`http://localhost:3000/api/auth${path}`, {
+    method: options.method,
+    headers,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+  });
+}
+
+function localApiRequest(
+  path: string,
+  options: {
+    method?: string;
+    headers?: HeadersInit;
+    body?: unknown;
+  } = {},
+) {
+  const headers = new Headers({ host: "localhost:3000" });
+  new Headers(options.headers).forEach((value, key) =>
+    headers.set(key, value),
+  );
+  const method = options.method ?? "GET";
+  if (!["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase())) {
+    if (!headers.has("origin")) headers.set("origin", "http://localhost:3000");
+    if (!headers.has("sec-fetch-site")) {
+      headers.set("sec-fetch-site", "same-origin");
+    }
+  }
+  if (options.body !== undefined) {
+    headers.set("content-type", "application/json");
+  }
+  return new Request(`http://localhost:3000${path}`, {
+    method,
+    headers,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+  });
+}
+
+function sessionHeaders(cookie: string) {
+  return new Headers({
+    host: "localhost:3000",
+    cookie,
+  });
+}
+
+function cookieHeader(response: Response) {
+  const cookies = response.headers
+    .getSetCookie()
+    .map((cookie) => cookie.split(";")[0])
+    .filter((cookie) => !cookie.endsWith("="));
+  assert.ok(cookies.length > 0, "A resposta de login deve criar um cookie.");
+  return cookies.join("; ");
+}
+
+async function insertFictitiousCandidates(client: Client) {
+  const candidates: SimulationCandidate[] = Array.from(
+    { length: 10 },
+    (_, index) => ({
+      id: randomUUID(),
+      name: `FICTÍCIO AUDITORIA ${String(index + 1).padStart(2, "0")}`,
+      rank: "Cabo",
+      category: "enlisted",
+      entryDate: "2020-01-01",
+      canAuxiliary: true,
+      canDriver: true,
+      unavailabilities: [],
+    }),
+  );
+  for (const person of candidates) {
+    await client.query(
+      `INSERT INTO personnel (id, full_name, war_name, rank, entry_date)
+       VALUES ($1::uuid, $2, $3, $4, $5::date)`,
+      [
+        person.id,
+        `Militar fictício ${person.name}`,
+        person.name,
+        person.rank,
+        person.entryDate,
+      ],
+    );
+  }
+  return candidates;
+}

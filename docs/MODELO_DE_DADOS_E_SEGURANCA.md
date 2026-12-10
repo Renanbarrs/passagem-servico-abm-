@@ -1,8 +1,12 @@
 # Modelo de dados e segurança --- proposta inicial do Portal ABM
 
-Este documento é uma proposta para discussão. Nenhuma tabela, política
-RLS, autenticação ou integração com Supabase deve ser considerada
-existente até ser criada e testada no repositório.
+Este documento descreve a proposta de dados e segurança para o uso
+institucional; não é o schema completo atualmente executado. No ambiente
+local de desenvolvimento já existem PostgreSQL, Better Auth, cadastro
+central de militares e migrações 0001–0008. Veja
+`docs/ESTADO_ATUAL_E_CONTINUIDADE.md` para o inventário preciso. Supabase,
+RLS institucional, hospedagem de produção e armazenamento privado não estão
+configurados nem aprovados.
 
 ## 1. Arquitetura proposta
 
@@ -198,11 +202,10 @@ justificativa.
 -   Campos podem referenciar pessoas quando aplicável, mas devem
     preservar snapshots textuais para histórico.
 -   Não há geração automática de escalas aprovada.
--   No protótipo, `LocalStorageDutyRosterRepository` guarda as
-    designações somente no navegador e a interface pode ser testada com
-    opções de participantes fictícias. Uma futura integração deverá
-    buscar a escala pela data inicial da passagem e copiar os nomes para
-    o registro, sem atualizar passagens antigas quando a escala mudar.
+-   As designações manuais ainda usam `LocalStorageDutyRosterRepository`;
+    `/nova-passagem` já as consulta como sugestão editável pela data
+    inicial. Uma futura escala persistida/compartilhada deve manter essa
+    sugestão sem atualizar passagens já salvas quando a escala mudar.
 
 #### Avisos e determinações
 
@@ -222,10 +225,14 @@ justificativa.
 Foi criada uma primeira migração PostgreSQL em
 `passagem-servico-abm/database/migrations/0001_service_passages.sql`.
 Ela define o esquema inicial da Passagem, categorias padrão e
-restrições relacionais/de consistência. A migração **não foi executada**
-em um banco: não há provedor, conexão, credenciais, autenticação,
-autorização/RLS, políticas de backup ou integração configurados. Os
-demais módulos e a auditoria continuam apenas como propostas.
+restrições relacionais/de consistência e está aplicada no banco local.
+As migrações 0002–0007 acrescentam cadastro central, Escalas experimentais
+e Better Auth local. A migração 0008 adiciona `service_passage_drafts` para
+rascunhos parciais em JSONB, separado dos registros completos, e uma tabela
+de referências UUID para `personnel`. O banco público local permanece sem
+passagens, rascunhos da Passagem, contas ou sessões. Essas tabelas e perfis
+são somente para desenvolvimento; não existe finalização oficial,
+autorização institucional, RLS de produção, backup ou recuperação aprovados.
 
 ## 3. Regras de consistência
 

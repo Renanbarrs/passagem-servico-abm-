@@ -2,25 +2,34 @@
 
 ## Contexto obrigatório
 
-Leia `README.md` e os documentos em `docs/` antes de propor alterações
-relevantes. O projeto Next.js já tem a página inicial do Portal ABM,
-navegação compartilhada, o início do fluxo de Passagem de Serviço
-(Dados Gerais, Viaturas, Abastecimentos, Alterações e providências
-temporárias, além de uma conferência demonstrativa) e a
-tela demonstrativa do QIS em `/qis`, com rascunhos e versões salvos
-localmente. A rota
-`/escalas` apresenta calendário mensal e designações demonstrativas no
-armazenamento local; a data inicial da passagem usa a designação como
-uma sugestão editável. A rota `/avisos` oferece mural local demonstrativo
-com publicação, pesquisa e filtros; anexos não são enviados ou
-armazenados. As alternâncias de perfil do QIS e das Escalas são
-simulações e não protegem ações administrativas. Não há programação
-oficial, integração de PDFs ou banco de dados. Outras funcionalidades
-do protótipo ainda não foram migradas. O protótipo HTML v0.8 é a referência
-visual e organizacional atual do portal; o v0.6 segue como referência
-funcional da Passagem. A conferência permite concluir apenas a
-demonstração local, sem persistir os dados; a finalização oficial não foi
-implementada. Protótipos não são implementação de produção.
+Leia `README.md` e `docs/ESTADO_ATUAL_E_CONTINUIDADE.md` antes de propor
+alterações relevantes; consulte também a especificação e os relatórios das
+etapas pertinentes. A aplicação Next.js tem página inicial, navegação
+compartilhada e Passagem em cinco etapas. `/nova-passagem` salva, lista,
+reabre e atualiza rascunhos no PostgreSQL local; a finalização oficial não
+existe. A migração 0008 separa rascunhos JSONB versionados das tabelas de
+passagens completas e mantém FKs para UUIDs do cadastro central. Não converta
+dados antigos de `localStorage` e não persista arquivos de comprovante.
+
+QIS e Avisos continuam demonstrações locais; designações manuais de Escalas
+também usam armazenamento local. `/escalas` tem integração experimental com
+o motor Python, rascunhos e decisões simuladas no PostgreSQL local. Nenhum
+desses estados é oficial nem altera K/B institucional. Better Auth,
+PostgreSQL e os perfis `portal_admin`, `scale_manager` e `viewer` existem
+somente em desenvolvimento; não há identidade institucional, publicação
+oficial ou infraestrutura de produção. Documentos históricos citam os
+protótipos HTML v0.8 (visual) e v0.6 (funcional da Passagem), mas os arquivos
+não estão presentes no checkout atual. Não afirme que os consultou; use o
+código e a especificação até que estejam disponíveis.
+
+Para retomar o trabalho em outro computador, leia também
+`docs/ESTADO_ATUAL_E_CONTINUIDADE.md` antes de propor mudanças. Esse
+documento registra a etapa atual, o que já foi decidido, o que ainda
+falta validar e a ordem recomendada dos próximos passos. Ao trabalhar no
+motor Python, leia também `escala-engine/README.md` e confira a versão
+do Python realmente usada pelo ambiente virtual; não presuma que
+`python`, `py` ou o interpretador selecionado pelo VS Code apontem para
+a mesma instalação.
 
 ## Como trabalhar com o usuário
 
@@ -49,9 +58,9 @@ implementada. Protótipos não são implementação de produção.
 
 -   Use Next.js App Router, React, TypeScript e Tailwind CSS já
     presentes no projeto.
--   PostgreSQL/Supabase são a arquitetura proposta, mas ainda não estão
-    configurados. Não suponha que existam projeto, tabelas, credenciais
-    ou políticas.
+-   PostgreSQL local está configurado para desenvolvimento e Better Auth
+    fornece login local. Supabase, autenticação institucional, banco de
+    produção e políticas institucionais não estão configurados.
 -   Separe interface, regras de negócio e acesso a dados. Evite colocar
     toda a lógica em um único componente.
 -   Valide os dados no servidor. A validação no navegador serve para
@@ -70,6 +79,10 @@ implementada. Protótipos não são implementação de produção.
 -   Existem somente dois perfis de acesso: `Usuário da ABM` e
     `Administrador`. Oficial, Auxiliar, Condutor e responsável pelo
     abastecimento são participantes registrados, não perfis de login.
+-   Para desenvolvimento, a Etapa 14 usa `portal_admin`,
+    `scale_manager` e `viewer`. Esses perfis e suas permissões são
+    provisórios e não delegam autoridade institucional nem permitem
+    publicação oficial.
 -   Todo campo que identifica Oficial, militar, autor ou responsável deve
     sugerir nomes do cadastro mestre de militares. Filtre as opções pela
     função do campo quando necessário e preserve snapshots históricos;
@@ -78,10 +91,20 @@ implementada. Protótipos não são implementação de produção.
 -   Qualquer usuário pode publicar avisos e determinações oficiais.
 -   Não apresente módulos marcados como “Em breve” como funcionalidades
     implementadas nem invente indicadores operacionais.
--   PostgreSQL/Supabase são possibilidades de desenvolvimento; não
-    configure banco, autenticação ou serviços externos sem decisão do
-    usuário.
+-   A autenticação local Better Auth/PostgreSQL foi autorizada para
+    desenvolvimento. Não configure identidade institucional, Supabase,
+    banco/hosting de produção ou serviços externos sem decisão explícita.
 -   Use somente dados fictícios até que haja autorização institucional.
+-   O motor independente em `escala-engine/` usa Python e OR-Tools. No
+    estado atual, use Python >=3.10 e <3.15; Python 3.15 não tem wheel
+    Windows do OR-Tools disponível na versão consultada. Não tente
+    contornar isso alterando o código do solver ou instalando uma
+    dependência de origem desconhecida. Crie um ambiente virtual novo
+    com Python compatível, sem reutilizar um `.venv` criado com 3.15.
+-   A integração existente do motor com `/escalas` é experimental e local.
+    Não a transforme em publicação, K/B ou obrigações oficiais; não altere
+    a matemática do motor durante tarefas do Portal nem configure serviços
+    externos sem decisão explícita do usuário.
 
 ## Regras de negócio que devem ser preservadas
 

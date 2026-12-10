@@ -1,0 +1,762 @@
+{
+  "scenario_id": "demo-16-militares-10-dias",
+  "fixture_sha256": "38c0b3ac67c4576023a42e5af1f7f029874c7fb2cfdedec9e19d9fc980956af3",
+  "fixture_bytes": 32831,
+  "schema_version": 2,
+  "optimization": "rest-compatible upper bounds for accumulated absolute-deviation variables",
+  "results": [
+    {
+      "budget_seconds": 30.0,
+      "elapsed_wall_seconds": 30.03552469999704,
+      "status": "FEASIBLE",
+      "last_certified_phase": 1,
+      "objective": {
+        "total": {
+          "numerator": 2,
+          "denominator": 1
+        },
+        "functions": {
+          "numerator": 6164433,
+          "denominator": 500000
+        },
+        "weekly_total": {
+          "numerator": 3813281,
+          "denominator": 250000
+        },
+        "weekly_functions": {
+          "numerator": 5979161,
+          "denominator": 250000
+        },
+        "spacing_penalty": {
+          "numerator": 16,
+          "denominator": 1
+        },
+        "J1_total_accumulated": {
+          "numerator": 2,
+          "denominator": 1
+        },
+        "J2_functions_accumulated": {
+          "numerator": 6164433,
+          "denominator": 500000
+        },
+        "J3_total_weekly": {
+          "numerator": 3813281,
+          "denominator": 250000
+        },
+        "J4_functions_weekly": {
+          "numerator": 5979161,
+          "denominator": 250000
+        },
+        "P8": {
+          "numerator": 16,
+          "denominator": 1
+        }
+      },
+      "assignments": [
+        {
+          "date": "2026-10-01",
+          "auxiliary": {
+            "member_id": "A01",
+            "name": "MILITAR FICTÍCIO 15"
+          },
+          "driver": {
+            "member_id": "D09",
+            "name": "MILITAR FICTÍCIO 09"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-02",
+          "auxiliary": {
+            "member_id": "D10",
+            "name": "MILITAR FICTÍCIO 10"
+          },
+          "driver": {
+            "member_id": "D01",
+            "name": "MILITAR FICTÍCIO 01"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-03",
+          "auxiliary": {
+            "member_id": "D04",
+            "name": "MILITAR FICTÍCIO 04"
+          },
+          "driver": {
+            "member_id": "D13",
+            "name": "MILITAR FICTÍCIO 13"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-04",
+          "auxiliary": {
+            "member_id": "D03",
+            "name": "MILITAR FICTÍCIO 03"
+          },
+          "driver": {
+            "member_id": "D14",
+            "name": "MILITAR FICTÍCIO 14"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-05",
+          "auxiliary": {
+            "member_id": "A01",
+            "name": "MILITAR FICTÍCIO 15"
+          },
+          "driver": {
+            "member_id": "D08",
+            "name": "MILITAR FICTÍCIO 08"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-06",
+          "auxiliary": {
+            "member_id": "D01",
+            "name": "MILITAR FICTÍCIO 01"
+          },
+          "driver": {
+            "member_id": "D05",
+            "name": "MILITAR FICTÍCIO 05"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-07",
+          "auxiliary": {
+            "member_id": "D02",
+            "name": "MILITAR FICTÍCIO 02"
+          },
+          "driver": {
+            "member_id": "D07",
+            "name": "MILITAR FICTÍCIO 07"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-08",
+          "auxiliary": {
+            "member_id": "A02",
+            "name": "MILITAR FICTÍCIO 16"
+          },
+          "driver": {
+            "member_id": "D12",
+            "name": "MILITAR FICTÍCIO 12"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-09",
+          "auxiliary": {
+            "member_id": "A01",
+            "name": "MILITAR FICTÍCIO 15"
+          },
+          "driver": {
+            "member_id": "D06",
+            "name": "MILITAR FICTÍCIO 06"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-10",
+          "auxiliary": {
+            "member_id": "D01",
+            "name": "MILITAR FICTÍCIO 01"
+          },
+          "driver": {
+            "member_id": "D11",
+            "name": "MILITAR FICTÍCIO 11"
+          },
+          "officer_of_day": null
+        }
+      ],
+      "solver": {
+        "wall_time_seconds": 30.00749679999717,
+        "branches": 155234,
+        "conflicts": 7054,
+        "objective_value": 12328866.0,
+        "best_objective_bound": 12055080.0,
+        "phase_statuses": {
+          "total_accumulated": "OPTIMAL",
+          "functions_accumulated": "FEASIBLE",
+          "total_weekly": "NOT_RUN",
+          "functions_weekly": "NOT_RUN",
+          "spacing": "NOT_RUN"
+        },
+        "phase_results": {
+          "total_accumulated": {
+            "status": "OPTIMAL",
+            "wall_time_seconds": 0.0854073,
+            "model_build_seconds": 0.023822400005883537,
+            "remaining_budget_seconds": 29.999309900005755,
+            "model_variables": 444,
+            "model_constraints": 689,
+            "solution_hint_variables": 0,
+            "duty_variables": 0,
+            "justice_deviation_variables": 144,
+            "spacing_pair_variables": 0,
+            "objective_expression_terms": 16,
+            "branches": 724,
+            "conflicts": 0,
+            "best_objective_bound": 2000000.0,
+            "candidate_objective": 2000000,
+            "certified_optimum": 2000000,
+            "absolute_gap": 0.0,
+            "relative_gap": 0.0,
+            "accumulated_deviation_domain_upper_sum": 152270272,
+            "accumulated_deviation_domain_upper_max": 4130454,
+            "weekly_deviation_domain_upper_sum": 480000000,
+            "weekly_deviation_domain_upper_max": 6000000
+          },
+          "functions_accumulated": {
+            "status": "FEASIBLE",
+            "wall_time_seconds": 29.901682100000002,
+            "model_build_seconds": 0.009847799999988638,
+            "remaining_budget_seconds": 29.8992697000067,
+            "model_variables": 444,
+            "model_constraints": 690,
+            "solution_hint_variables": 444,
+            "duty_variables": 0,
+            "justice_deviation_variables": 144,
+            "spacing_pair_variables": 0,
+            "objective_expression_terms": 32,
+            "branches": 154510,
+            "conflicts": 7054,
+            "best_objective_bound": 12055080.0,
+            "candidate_objective": 12328866,
+            "certified_optimum": null,
+            "absolute_gap": 273786.0,
+            "relative_gap": 0.02220690856725996,
+            "accumulated_deviation_domain_upper_sum": 152270272,
+            "accumulated_deviation_domain_upper_max": 4130454,
+            "weekly_deviation_domain_upper_sum": 480000000,
+            "weekly_deviation_domain_upper_max": 6000000
+          }
+        },
+        "last_certified_phase": 1,
+        "expectation_scale": 1000000,
+        "objective_scale": 1000000,
+        "max_time_seconds": 30.0,
+        "num_search_workers": 1,
+        "random_seed": 0,
+        "model_build_seconds": 0.023822400005883537,
+        "total_optimization_seconds": 30.031319200003054,
+        "primary_status": "OPTIMAL",
+        "weekly_status": "NOT_RUN",
+        "spacing_status": "NOT_RUN",
+        "spacing_objective_value": null
+      }
+    },
+    {
+      "budget_seconds": 60.0,
+      "elapsed_wall_seconds": 60.034252400000696,
+      "status": "FEASIBLE",
+      "last_certified_phase": 1,
+      "objective": {
+        "total": {
+          "numerator": 2,
+          "denominator": 1
+        },
+        "functions": {
+          "numerator": 6164433,
+          "denominator": 500000
+        },
+        "weekly_total": {
+          "numerator": 3813281,
+          "denominator": 250000
+        },
+        "weekly_functions": {
+          "numerator": 5979161,
+          "denominator": 250000
+        },
+        "spacing_penalty": {
+          "numerator": 16,
+          "denominator": 1
+        },
+        "J1_total_accumulated": {
+          "numerator": 2,
+          "denominator": 1
+        },
+        "J2_functions_accumulated": {
+          "numerator": 6164433,
+          "denominator": 500000
+        },
+        "J3_total_weekly": {
+          "numerator": 3813281,
+          "denominator": 250000
+        },
+        "J4_functions_weekly": {
+          "numerator": 5979161,
+          "denominator": 250000
+        },
+        "P8": {
+          "numerator": 16,
+          "denominator": 1
+        }
+      },
+      "assignments": [
+        {
+          "date": "2026-10-01",
+          "auxiliary": {
+            "member_id": "A01",
+            "name": "MILITAR FICTÍCIO 15"
+          },
+          "driver": {
+            "member_id": "D09",
+            "name": "MILITAR FICTÍCIO 09"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-02",
+          "auxiliary": {
+            "member_id": "D10",
+            "name": "MILITAR FICTÍCIO 10"
+          },
+          "driver": {
+            "member_id": "D01",
+            "name": "MILITAR FICTÍCIO 01"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-03",
+          "auxiliary": {
+            "member_id": "D04",
+            "name": "MILITAR FICTÍCIO 04"
+          },
+          "driver": {
+            "member_id": "D13",
+            "name": "MILITAR FICTÍCIO 13"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-04",
+          "auxiliary": {
+            "member_id": "D03",
+            "name": "MILITAR FICTÍCIO 03"
+          },
+          "driver": {
+            "member_id": "D14",
+            "name": "MILITAR FICTÍCIO 14"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-05",
+          "auxiliary": {
+            "member_id": "A01",
+            "name": "MILITAR FICTÍCIO 15"
+          },
+          "driver": {
+            "member_id": "D08",
+            "name": "MILITAR FICTÍCIO 08"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-06",
+          "auxiliary": {
+            "member_id": "D01",
+            "name": "MILITAR FICTÍCIO 01"
+          },
+          "driver": {
+            "member_id": "D05",
+            "name": "MILITAR FICTÍCIO 05"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-07",
+          "auxiliary": {
+            "member_id": "D02",
+            "name": "MILITAR FICTÍCIO 02"
+          },
+          "driver": {
+            "member_id": "D07",
+            "name": "MILITAR FICTÍCIO 07"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-08",
+          "auxiliary": {
+            "member_id": "A02",
+            "name": "MILITAR FICTÍCIO 16"
+          },
+          "driver": {
+            "member_id": "D12",
+            "name": "MILITAR FICTÍCIO 12"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-09",
+          "auxiliary": {
+            "member_id": "A01",
+            "name": "MILITAR FICTÍCIO 15"
+          },
+          "driver": {
+            "member_id": "D06",
+            "name": "MILITAR FICTÍCIO 06"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-10",
+          "auxiliary": {
+            "member_id": "D01",
+            "name": "MILITAR FICTÍCIO 01"
+          },
+          "driver": {
+            "member_id": "D11",
+            "name": "MILITAR FICTÍCIO 11"
+          },
+          "officer_of_day": null
+        }
+      ],
+      "solver": {
+        "wall_time_seconds": 60.007132799997635,
+        "branches": 250056,
+        "conflicts": 15157,
+        "objective_value": 12328866.0,
+        "best_objective_bound": 12058214.0,
+        "phase_statuses": {
+          "total_accumulated": "OPTIMAL",
+          "functions_accumulated": "FEASIBLE",
+          "total_weekly": "NOT_RUN",
+          "functions_weekly": "NOT_RUN",
+          "spacing": "NOT_RUN"
+        },
+        "phase_results": {
+          "total_accumulated": {
+            "status": "OPTIMAL",
+            "wall_time_seconds": 0.0816627,
+            "model_build_seconds": 0.022559899996849708,
+            "remaining_budget_seconds": 59.99937399999908,
+            "model_variables": 444,
+            "model_constraints": 689,
+            "solution_hint_variables": 0,
+            "duty_variables": 0,
+            "justice_deviation_variables": 144,
+            "spacing_pair_variables": 0,
+            "objective_expression_terms": 16,
+            "branches": 724,
+            "conflicts": 0,
+            "best_objective_bound": 2000000.0,
+            "candidate_objective": 2000000,
+            "certified_optimum": 2000000,
+            "absolute_gap": 0.0,
+            "relative_gap": 0.0,
+            "accumulated_deviation_domain_upper_sum": 152270272,
+            "accumulated_deviation_domain_upper_max": 4130454,
+            "weekly_deviation_domain_upper_sum": 480000000,
+            "weekly_deviation_domain_upper_max": 6000000
+          },
+          "functions_accumulated": {
+            "status": "FEASIBLE",
+            "wall_time_seconds": 59.906060200000006,
+            "model_build_seconds": 0.009316499999840744,
+            "remaining_budget_seconds": 59.90453130000242,
+            "model_variables": 444,
+            "model_constraints": 690,
+            "solution_hint_variables": 444,
+            "duty_variables": 0,
+            "justice_deviation_variables": 144,
+            "spacing_pair_variables": 0,
+            "objective_expression_terms": 32,
+            "branches": 249332,
+            "conflicts": 15157,
+            "best_objective_bound": 12058214.0,
+            "candidate_objective": 12328866,
+            "certified_optimum": null,
+            "absolute_gap": 270652.0,
+            "relative_gap": 0.021952708383723207,
+            "accumulated_deviation_domain_upper_sum": 152270272,
+            "accumulated_deviation_domain_upper_max": 4130454,
+            "weekly_deviation_domain_upper_sum": 480000000,
+            "weekly_deviation_domain_upper_max": 6000000
+          }
+        },
+        "last_certified_phase": 1,
+        "expectation_scale": 1000000,
+        "objective_scale": 1000000,
+        "max_time_seconds": 60.0,
+        "num_search_workers": 1,
+        "random_seed": 0,
+        "model_build_seconds": 0.022559899996849708,
+        "total_optimization_seconds": 60.029692699994484,
+        "primary_status": "OPTIMAL",
+        "weekly_status": "NOT_RUN",
+        "spacing_status": "NOT_RUN",
+        "spacing_objective_value": null
+      }
+    },
+    {
+      "budget_seconds": 120.0,
+      "elapsed_wall_seconds": 120.03800990000309,
+      "status": "FEASIBLE",
+      "last_certified_phase": 1,
+      "objective": {
+        "total": {
+          "numerator": 2,
+          "denominator": 1
+        },
+        "functions": {
+          "numerator": 6164433,
+          "denominator": 500000
+        },
+        "weekly_total": {
+          "numerator": 3813281,
+          "denominator": 250000
+        },
+        "weekly_functions": {
+          "numerator": 5979161,
+          "denominator": 250000
+        },
+        "spacing_penalty": {
+          "numerator": 16,
+          "denominator": 1
+        },
+        "J1_total_accumulated": {
+          "numerator": 2,
+          "denominator": 1
+        },
+        "J2_functions_accumulated": {
+          "numerator": 6164433,
+          "denominator": 500000
+        },
+        "J3_total_weekly": {
+          "numerator": 3813281,
+          "denominator": 250000
+        },
+        "J4_functions_weekly": {
+          "numerator": 5979161,
+          "denominator": 250000
+        },
+        "P8": {
+          "numerator": 16,
+          "denominator": 1
+        }
+      },
+      "assignments": [
+        {
+          "date": "2026-10-01",
+          "auxiliary": {
+            "member_id": "A01",
+            "name": "MILITAR FICTÍCIO 15"
+          },
+          "driver": {
+            "member_id": "D09",
+            "name": "MILITAR FICTÍCIO 09"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-02",
+          "auxiliary": {
+            "member_id": "D10",
+            "name": "MILITAR FICTÍCIO 10"
+          },
+          "driver": {
+            "member_id": "D01",
+            "name": "MILITAR FICTÍCIO 01"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-03",
+          "auxiliary": {
+            "member_id": "D04",
+            "name": "MILITAR FICTÍCIO 04"
+          },
+          "driver": {
+            "member_id": "D13",
+            "name": "MILITAR FICTÍCIO 13"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-04",
+          "auxiliary": {
+            "member_id": "D03",
+            "name": "MILITAR FICTÍCIO 03"
+          },
+          "driver": {
+            "member_id": "D14",
+            "name": "MILITAR FICTÍCIO 14"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-05",
+          "auxiliary": {
+            "member_id": "A01",
+            "name": "MILITAR FICTÍCIO 15"
+          },
+          "driver": {
+            "member_id": "D08",
+            "name": "MILITAR FICTÍCIO 08"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-06",
+          "auxiliary": {
+            "member_id": "D01",
+            "name": "MILITAR FICTÍCIO 01"
+          },
+          "driver": {
+            "member_id": "D05",
+            "name": "MILITAR FICTÍCIO 05"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-07",
+          "auxiliary": {
+            "member_id": "D02",
+            "name": "MILITAR FICTÍCIO 02"
+          },
+          "driver": {
+            "member_id": "D07",
+            "name": "MILITAR FICTÍCIO 07"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-08",
+          "auxiliary": {
+            "member_id": "A02",
+            "name": "MILITAR FICTÍCIO 16"
+          },
+          "driver": {
+            "member_id": "D12",
+            "name": "MILITAR FICTÍCIO 12"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-09",
+          "auxiliary": {
+            "member_id": "A01",
+            "name": "MILITAR FICTÍCIO 15"
+          },
+          "driver": {
+            "member_id": "D06",
+            "name": "MILITAR FICTÍCIO 06"
+          },
+          "officer_of_day": null
+        },
+        {
+          "date": "2026-10-10",
+          "auxiliary": {
+            "member_id": "D01",
+            "name": "MILITAR FICTÍCIO 01"
+          },
+          "driver": {
+            "member_id": "D11",
+            "name": "MILITAR FICTÍCIO 11"
+          },
+          "officer_of_day": null
+        }
+      ],
+      "solver": {
+        "wall_time_seconds": 120.01080170000205,
+        "branches": 447398,
+        "conflicts": 29045,
+        "objective_value": 12328866.0,
+        "best_objective_bound": 12059044.0,
+        "phase_statuses": {
+          "total_accumulated": "OPTIMAL",
+          "functions_accumulated": "FEASIBLE",
+          "total_weekly": "NOT_RUN",
+          "functions_weekly": "NOT_RUN",
+          "spacing": "NOT_RUN"
+        },
+        "phase_results": {
+          "total_accumulated": {
+            "status": "OPTIMAL",
+            "wall_time_seconds": 0.0819203,
+            "model_build_seconds": 0.022729900003469083,
+            "remaining_budget_seconds": 119.99936319999688,
+            "model_variables": 444,
+            "model_constraints": 689,
+            "solution_hint_variables": 0,
+            "duty_variables": 0,
+            "justice_deviation_variables": 144,
+            "spacing_pair_variables": 0,
+            "objective_expression_terms": 16,
+            "branches": 724,
+            "conflicts": 0,
+            "best_objective_bound": 2000000.0,
+            "candidate_objective": 2000000,
+            "certified_optimum": 2000000,
+            "absolute_gap": 0.0,
+            "relative_gap": 0.0,
+            "accumulated_deviation_domain_upper_sum": 152270272,
+            "accumulated_deviation_domain_upper_max": 4130454,
+            "weekly_deviation_domain_upper_sum": 480000000,
+            "weekly_deviation_domain_upper_max": 6000000
+          },
+          "functions_accumulated": {
+            "status": "FEASIBLE",
+            "wall_time_seconds": 119.905499,
+            "model_build_seconds": 0.01095750000240514,
+            "remaining_budget_seconds": 119.9025690999988,
+            "model_variables": 444,
+            "model_constraints": 690,
+            "solution_hint_variables": 444,
+            "duty_variables": 0,
+            "justice_deviation_variables": 144,
+            "spacing_pair_variables": 0,
+            "objective_expression_terms": 32,
+            "branches": 446674,
+            "conflicts": 29045,
+            "best_objective_bound": 12059044.0,
+            "candidate_objective": 12328866,
+            "certified_optimum": null,
+            "absolute_gap": 269822.0,
+            "relative_gap": 0.021885386701420876,
+            "accumulated_deviation_domain_upper_sum": 152270272,
+            "accumulated_deviation_domain_upper_max": 4130454,
+            "weekly_deviation_domain_upper_sum": 480000000,
+            "weekly_deviation_domain_upper_max": 6000000
+          }
+        },
+        "last_certified_phase": 1,
+        "expectation_scale": 1000000,
+        "objective_scale": 1000000,
+        "max_time_seconds": 120.0,
+        "num_search_workers": 1,
+        "random_seed": 0,
+        "model_build_seconds": 0.022729900003469083,
+        "total_optimization_seconds": 120.03353160000552,
+        "primary_status": "OPTIMAL",
+        "weekly_status": "NOT_RUN",
+        "spacing_status": "NOT_RUN",
+        "spacing_objective_value": null
+      }
+    }
+  ],
+  "objective_domain_comparison": {
+    "scope": "48 accumulated-deviation variables (16 members ? total/auxiliary/driver)",
+    "before": {
+      "upper_bound_sum": 494000000,
+      "upper_bound_max": 11000000,
+      "derivation": "original realized upper = historical credit + all 10 period dates"
+    },
+    "after": {
+      "upper_bound_sum": 152270272,
+      "upper_bound_max": 4130454,
+      "source": "CP-SAT proto domains after exact rest-compatible date bound"
+    },
+    "reduction_percent": 69.1761,
+    "gcd_for_common_integer_reduction": 1
+  }
+}

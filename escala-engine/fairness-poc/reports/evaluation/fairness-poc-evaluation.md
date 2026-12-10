@@ -1,5 +1,10 @@
 # Avaliação de desempenho e robustez da PoC
 
+> Relatório histórico de benchmarks da PoC L2; não representa uma nova
+> execução nem um benchmark do estado atual. Consulte
+> [`docs/ESTADO_ATUAL_E_CONTINUIDADE.md`](../../../../docs/ESTADO_ATUAL_E_CONTINUIDADE.md)
+> para a situação vigente do Portal.
+
 Execução somente na prova de conceito independente; o motor principal não foi alterado.
 
 - Período iniciado em 2026-10-01.

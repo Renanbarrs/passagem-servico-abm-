@@ -2,9 +2,34 @@
 
 ## Objetivo
 
-Portal interno demonstrativo da Academia Bombeiro Militar (ABM). A
-Passagem de Serviço é um dos módulos do portal, junto com QIS, Escalas
-de Serviço e Avisos e Determinações planejados.
+Portal interno demonstrativo da Academia Bombeiro Militar (ABM), com
+módulos de Passagem de Serviço, QIS, Escalas de Serviço e Avisos e
+Determinações em diferentes níveis de implementação. Nenhum módulo local
+é um sistema institucional de produção.
+
+## Veredito e maturidade
+
+**Estágio:** protótipo funcional para desenvolvimento local, com
+persistência parcial de rascunhos. Não é um MVP institucional nem está
+pronto para uso com dados reais.
+
+Como orientação (não uma métrica de linhas de código), estimo cerca de
+**40% do escopo funcional do Portal completo**:
+
+| Frente | Situação aproximada |
+|---|---|
+| Navegação, autenticação local e cadastro central | ~70% |
+| Passagem de Serviço | ~50% — formulário, rascunhos persistentes e consulta pesquisável; sem finalização oficial ou relatórios |
+| Escalas | ~60% — motor integrado experimentalmente; sem publicação nem K/B oficial |
+| QIS | ~30% — edição e versões demonstrativas no navegador |
+| Avisos e Determinações | ~30% — mural demonstrativo no navegador |
+| Histórico oficial, relatórios e correções auditadas | ~5% |
+
+**Prontidão institucional/produção: abaixo de 10%.** Ainda faltam
+identidade institucional, autorização aprovada, finalização oficial,
+armazenamento privado de arquivos, backup/recuperação, relatórios e
+infraestrutura autorizada. Os percentuais são estimativas de completude
+funcional e não substituem uma decisão formal de escopo.
 
 ## Estado atual do projeto
 
@@ -14,9 +39,11 @@ demonstração, editar uma grade semanal em tabela, salvar rascunhos,
 consultar versões locais e simular a publicação. O modelo apresenta
 linhas de horário compartilhadas pelos dias úteis, células com campos
 editáveis e uma faixa extra que pode ser inserida. Os dados fictícios
-ficam no `localStorage` deste navegador: isso não é banco de dados nem
-autenticação. O nome de PDF informado para testar publicação é apenas
-texto; nenhum arquivo é enviado ou validado.
+ficam no `localStorage` deste navegador e não são compartilhados entre
+usuários. O Portal tem autenticação local de desenvolvimento, mas isso
+não transforma o QIS ou sua publicação demonstrativa em funções oficiais.
+O nome de PDF informado para testar publicação é apenas texto; nenhum
+arquivo é enviado ou validado.
 
 Ao criar ou editar o QIS, o período é mantido como semana completa de
 segunda a sexta: a semana atual é sugerida em um calendário mensal, onde
@@ -29,110 +56,143 @@ oferece abrir o QIS existente ou escolher outra semana; revisões do
 mesmo registro continuam permitidas.
 
 A rota `Nova passagem` mantém as etapas `Dados gerais`, `Viaturas`,
-`Abastecimentos` e `Alterações`, com validação somente no navegador. A
+`Abastecimentos` e `Alterações`. As regras de avanço/conferência são
+validadas no navegador e a API também valida a estrutura do rascunho. A
 etapa Alterações aceita ocorrências nas categorias padrão ou a
 confirmação exclusiva `O serviço transcorreu sem alterações`. Providências
 por Frota, Patrimônio e Pessoal também podem ser registradas. A
-conferência apresenta um resumo temporário das etapas e permite voltar
-para edição. Datas e horários são verificados; abastecimentos devem
+conferência apresenta um resumo, permite voltar para edição e concluir
+somente a demonstração local. O botão **Salvar rascunho** persiste o estado
+parcial das cinco etapas no PostgreSQL local; a lista permite reabrir e
+continuar um rascunho. Datas e horários são verificados; abastecimentos devem
 ocorrer dentro do período da passagem, e seus hodômetros são conferidos
 novamente caso os dados da viatura mudem. A seção de providências começa
 minimizada e abre ao clicar no cabeçalho. A conferência revalida as
 pendências e permite concluir uma demonstração após confirmação
-explícita, sem salvar os dados. Os dados da passagem são temporários e
-não são salvos. A seleção de comprovante é demonstrativa: o arquivo não
-é enviado nem armazenado.
+explícita, sem finalização oficial. Cada conta edita apenas os próprios
+rascunhos; `portal_admin` pode consultar todos, conforme política
+provisória validada no servidor. Os dados legados de `localStorage` não são
+convertidos e a seleção de comprovante continua demonstrativa: o arquivo
+não é enviado nem armazenado.
+
+A rota `/historico` pesquisa os rascunhos permitidos para a conta por texto
+(data, responsável, identificador e versão, identificada por `v2` ou
+`versão 2`) e pelo intervalo da data inicial do serviço. Ela lista até 100
+rascunhos recentes e reabre o formulário pelo identificador persistido. Essa
+consulta continua sendo um histórico de rascunhos locais, não um histórico
+oficial de serviços finalizados.
+
+A Etapa 17B foi validada no navegador com administrador e duas contas
+fictícias, usando um schema temporário. A autorização entre contas, a
+reabertura, a persistência após recarga e o limite de 100 registros foram
+confirmados; os dados públicos do PostgreSQL permaneceram inalterados.
+Consulte `docs/ESTADO_ATUAL_E_CONTINUIDADE.md` para o relatório detalhado.
 
 A rota `Escalas de Serviço` oferece calendário mensal, consulta por data e
 cadastro manual demonstrativo de Oficial de Dia, Auxiliar de Dia,
-Condutor e observações. As designações e a troca de perfil ficam no
-`localStorage` deste navegador; não há geração automática de escala nem
-controle real de acesso. A data inicial da Nova Passagem consulta a
-designação local e preenche sugestões editáveis quando houver registro.
+Condutor e observações. As designações ficam no `localStorage` deste
+navegador; a tela exige uma conta local do Portal, sem representar acesso
+institucional. A antiga alternância demonstrativa de perfil foi removida.
+Auxiliar e Condutor não podem ter o mesmo UUID na designação manual. A
+data inicial da Nova Passagem consulta a designação local e preenche
+sugestões editáveis quando houver registro.
 
-Foi iniciado em `escala-engine/` um motor independente em Python com
-OR-Tools CP-SAT para calcular prévias globais de Auxiliar e Condutor. Ele
-usa JSON, dados fictícios e testes; não tem API, banco ou ligação com o
-Portal. A tela, o calendário e a escolha manual do Oficial de Dia não
-foram alterados. O resultado do motor ainda não preenche o calendário:
-isso dependerá de integração futura com backend, persistência e
-autorização aprovados.
+O motor em `escala-engine/` usa Python e OR-Tools CP-SAT para calcular
+prévias globais de Auxiliar e Condutor em cinco fases lexicográficas.
+O Portal possui integração experimental local com a PoC de equidade e
+esse motor: consulta militares fictícios no PostgreSQL, inicia uma tarefa
+em memória e apresenta resultados válidos no calendário. O Oficial de Dia
+continua manual. A geração exige histórico vazio. Nenhuma escala é
+publicada ou persistida automaticamente; um resultado só é guardado após
+ação explícita como rascunho fictício. Nem a geração nem o salvamento
+atualizam o histórico oficial de serviços. A recuperação usa o relatório
+validado da tarefa, sem executar novamente o motor. Rascunhos podem ser
+encaminhados para revisão local, marcados como aguardando aprovação ou
+arquivados. Um Administrador do Portal também pode aprovar ou rejeitar uma
+simulação em registro separado; isso não publica a escala nem altera seu
+status matemático, K/B ou o histórico oficial.
+
+Na página `/escalas`, o laboratório separado de continuidade simula três
+dezenas com uma turma inteiramente fictícia. O encerramento de cada período
+ocorre somente em memória; créditos, execuções e expectativas são
+transportados para a geração seguinte sem alterar K/B oficial. O relatório
+completo pode ser salvo explicitamente como rascunho experimental no
+PostgreSQL, sem publicar escalas. Um resultado provisório do motor continua
+identificado como provisório, e uma fase L2 não certificada interrompe a
+sequência.
+
+Resultados bloqueados preservam seus diagnósticos, mas não fornecem
+designações ao calendário. Falhas temporárias de acompanhamento permitem
+novas tentativas automáticas e retomada manual da mesma tarefa.
+
+O motor tem suíte Python própria e deve usar Python >=3.10 e <3.15 em
+ambiente virtual separado. Em 10/12/2026, lint, TypeScript, 43 testes de
+domínio, 4 testes de integração PostgreSQL, build com Next.js 16.5.1 e
+`npm audit` passaram. Em Python 3.14.10 passaram 50 testes do motor, 67 da
+PoC e 27 do adaptador; um teste do adaptador reportou aviso numérico do
+CVXPY. Consulte `docs/ESTADO_ATUAL_E_CONTINUIDADE.md` para detalhes,
+limitações e próximos passos.
 
 O mural `/avisos` permite criar, editar, excluir e fixar publicações
 fictícias dos tipos Aviso e Determinação, além de pesquisar e filtrar os
 registros locais. O anexo é apenas selecionado localmente para demonstrar
-o formulário; o arquivo não é enviado ou guardado. Qualquer pessoa com
-acesso ao navegador pode testar as ações, pois não há autenticação nem
-autorização real.
+o formulário; o arquivo não é enviado ou guardado. Usuários autenticados
+no desenvolvimento local podem testar as ações; as publicações continuam
+demonstrativas e não têm autorização institucional.
 
-Os campos que identificam um militar oferecem busca em uma lista central
-de participantes fictícios, filtrada conforme a função (por exemplo,
-Oficial de Dia ou praça). O responsável pelo QIS e o autor das
-publicações também devem ser selecionados dessa lista; os nomes ficam
-como snapshots nos registros da demonstração. O cadastro atual é
-estático e fictício, não uma lista de efetivo real.
+Os campos que identificam um militar consultam o cadastro central no
+PostgreSQL local, com filtros de categoria, habilitação e, em Escalas,
+disponibilidade. O responsável pelo QIS e o autor das publicações também
+devem ser selecionados desse cadastro. As escolhas guardam UUIDs e
+snapshots; registros locais antigos continuam legíveis sem associação
+automática por nome. Use somente participantes fictícios.
 
-O protótipo HTML `v0.8` é a referência visual atual do portal; o HTML
-`v0.6` continua sendo referência funcional para a Passagem de Serviço.
-Os fluxos de QIS, Escalas e Avisos são demonstrativos: não há
-autenticação, autorização real, PDF/arquivo integrado nem banco.
-Histórico completo da Passagem, relatórios e administração ainda não
-foram migrados para o Next.js. Consultar os protótipos não significa que
-essas funcionalidades estejam implementadas na aplicação.
+Os documentos históricos citam os protótipos HTML `v0.8` e `v0.6` como
+referências visual e funcional, mas esses arquivos não estão presentes
+neste checkout. QIS, Avisos e
+designações manuais de Escalas continuam no armazenamento local do
+navegador. A Passagem persiste somente rascunhos locais; Escalas persiste
+rascunhos e decisões experimentais. Nada disso equivale a publicação ou
+registro institucional. Better Auth e PostgreSQL estão configurados apenas
+para desenvolvimento; os perfis `portal_admin`, `scale_manager` e `viewer`
+são provisórios, não os perfis institucionais previstos. O histórico da
+Passagem cobre somente rascunhos salvos; o histórico oficial de serviços
+finalizados ainda não existe.
 
-Foi preparada uma primeira migração PostgreSQL para o esquema da
-Passagem em `passagem-servico-abm/database/migrations/`, mas ela ainda
-não foi aplicada. Não há conexão com banco nem credenciais configuradas;
-o formulário continua temporário no navegador.
+As migrações `0001`–`0008` foram aplicadas ao PostgreSQL local
+`portal_abm_dev`. A migração 0008 guarda rascunhos parciais em
+`service_passage_drafts`, separado das tabelas de passagens completas; o
+schema público continua sem passagens, rascunhos de Passagem, contas ou
+sessões. A autenticação, os dados e as permissões não estão aprovados para
+produção.
 
-Ambiente informado no primeiro teste:
+Ambiente verificado em 10/12/2026: Windows PowerShell, Node.js
+`v24.22.1`, npm `11.19.1`, Git `2.56.0.windows.2` e Docker Desktop.
+O Portal foi atualizado para Next.js `16.5.1` e `eslint-config-next`
+`16.5.1` após o build do `16.4.2` identificar uma vulnerabilidade. Também
+foram atualizadas dependências transitivas de desenvolvimento com
+`npm audit fix` sem `--force`. `npm ci`, `npm audit`, lint, TypeScript,
+testes de domínio, testes de integração PostgreSQL e build passaram no
+checkout principal. A auditoria completa reportou zero vulnerabilidades.
+Não use `npm audit fix --force`.
 
--   Windows com PowerShell.
--   Node.js `v22.17.1`.
--   npm `10.9.2`.
--   Git `2.50.0.windows.2`.
--   Next.js `16.4.2`.
--   URL local: `http://localhost:3000`.
+Consulte `docs/ESTADO_ATUAL_E_CONTINUIDADE.md` antes de continuar em outro
+computador; ele é a fonte de verdade para estado, limitações e próximos
+passos. Os documentos das Etapas 8–10 e o prompt inicial são registros
+históricos, não descrições do estado atual.
 
-O instalador informou cinco vulnerabilidades de alta severidade nas
-dependências. Isso não impediu a inicialização. **Não execute
-`npm audit fix --force` sem antes revisar o relatório**, porque o
-comando pode introduzir atualizações incompatíveis.
+## Protótipos citados em documentos históricos
 
-## Protótipos existentes
+Os arquivos `Portal_ABM_Prototipo_v08.html` e
+`Passagem_de_Servico_ABM_Prototipo_v06.html` são mencionados como referências
+em documentação anterior, mas não estão versionados nem disponíveis na
+árvore atual. Não podem ser inspecionados nesta cópia; use o código atual e
+a especificação como fontes verificáveis. Para uma comparação visual será
+necessário fornecer os protótipos.
 
-O arquivo `Portal_ABM_Prototipo_v08.html` é a referência visual e de
-organização atual do portal. O arquivo
-`Passagem_de_Servico_ABM_Prototipo_v06.html` continua como referência
-funcional da Passagem de Serviço.
-
-Os protótipos demonstram:
-
--   Painel inicial e histórico de passagens.
--   Formulário em etapas com salvamento automático de rascunho.
--   Cadastro de dados gerais, viaturas, abastecimentos, alterações e
-    providências.
--   Controle de hodômetros, distância percorrida e nível do tanque.
--   Anexos de comprovantes de abastecimento.
--   Pesquisa digitável de militares e oficiais.
--   Gestão demonstrativa de listas por administrador.
--   Correções justificadas de passagens finalizadas.
--   PDFs de uma passagem e relatórios por período.
--   QIS semanal com rotina visível no portal, histórico, edição por
-    administrador, versões e publicação condicionada a PDF assinado.
--   Calendário mensal de Escalas de Serviço e integração proposta com a
-    data da Passagem.
--   Mural de Avisos e Determinações.
-
-**Limitação dos protótipos:** eles funcionam localmente no navegador,
-usam `localStorage`, não têm autenticação real, banco de dados
-centralizado, controle de acesso de servidor nem backup. O login é
-demonstrativo e os dados iniciais são fictícios. Não devem ser usados
-para dados oficiais ou restritos.
-
-No Portal v0.8, qualquer usuário pode publicar avisos e determinações.
-Essa regra substitui textos antigos do protótipo que restrinjam a
-publicação de determinações a usuários autorizados.
+A regra de negócio aprovada prevê que qualquer usuário possa publicar
+Avisos e Determinações no sistema institucional futuro. O mural atual é
+local e não implementa publicação oficial nem autorização institucional.
 
 ## Tecnologias
 
@@ -144,9 +204,12 @@ publicação de determinações a usuários autorizados.
 -   Tailwind CSS.
 -   ESLint.
 
-### Arquitetura planejada, ainda não configurada
+### Arquitetura local e evolução futura
 
--   PostgreSQL como banco relacional.
+-   PostgreSQL local para cadastro, rascunhos experimentais e contas de
+    desenvolvimento.
+-   Better Auth para hash de senhas, sessões de banco, limitação de
+    tentativas e logout; o cadastro público está desativado.
 -   Supabase como opção para PostgreSQL, autenticação e armazenamento
     privado de comprovantes.
 -   Hospedagem futura, possivelmente na Vercel, somente depois de
@@ -154,14 +217,18 @@ publicação de determinações a usuários autorizados.
 -   Validação de dados no servidor e controle de acesso no banco.
 -   PDFs consistentes, mantendo os relatórios individuais e por período.
 
-PostgreSQL e Supabase são possibilidades para testes e evolução; a
-decisão sobre hospedagem institucional é futura. Não presuma que
-Supabase, autenticação, tabelas ou armazenamento já estejam
-configurados.
+PostgreSQL e Better Auth estão configurados somente para desenvolvimento
+local. Supabase, hospedagem institucional, identidade institucional,
+armazenamento de arquivos e políticas de produção não foram aprovados.
+Não exponha o Portal publicamente nem trate os perfis provisórios como
+delegações de autoridade.
 
 ## Como executar localmente
 
-No terminal do VS Code, dentro de `passagem-servico-abm`:
+No terminal do VS Code, siga o procedimento de PostgreSQL, segredo local
+e criação da primeira conta em
+[`passagem-servico-abm/README.md`](./passagem-servico-abm/README.md).
+Depois, dentro da pasta `passagem-servico-abm`, inicie:
 
 ``` powershell
 npm.cmd run dev
@@ -182,8 +249,16 @@ A pasta da aplicação Next.js é `passagem-servico-abm`.
     dados, permissões e proteção dos dados.
 -   `docs/PLANO_DE_IMPLEMENTACAO.md`: etapas sugeridas para desenvolver
     e validar o sistema.
--   `docs/PROMPT_INICIAL_PARA_COPILOT.md`: texto pronto para iniciar uma
-    conversa com o Copilot.
+-   `docs/ESTADO_ATUAL_E_CONTINUIDADE.md`: situação consolidada,
+    decisões, limitações e guia de continuidade entre computadores.
+-   `docs/ETAPA_8_HISTORICO_ESCALAS.md`,
+    `docs/ETAPA_9_HISTORICO_CONTINUO.md` e
+    `docs/ETAPA_10_CADASTRO_CENTRAL.md`: registros históricos das etapas.
+-   `docs/PROMPT_INICIAL_PARA_COPILOT.md`: prompt histórico do início do
+    projeto; use as instruções atuais e o documento de continuidade.
+-   `escala-engine/README.md` e
+    `escala-engine/integration/README.md`: contrato e execução local do
+    motor experimental e seu adaptador.
 
 ## Regra de segurança
 

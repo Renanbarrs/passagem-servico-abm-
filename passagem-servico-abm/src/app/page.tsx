@@ -10,41 +10,53 @@ type ModuleIconName =
   | "notes"
   | "history";
 
+type ModuleStatus =
+  | "Demonstração local"
+  | "Experimento local"
+  | "Rascunhos locais";
+
 const modules: {
   title: string;
   description: string;
   icon: Exclude<ModuleIconName, "overview" | "new">;
-  status: "Em desenvolvimento" | "Consulta demonstrativa" | "Disponível";
+  status: ModuleStatus;
   href?: string;
 }[] = [
   {
     title: "QIS",
-    description: "Consulta da rotina semanal diretamente no portal",
+    description: "Grade semanal demonstrativa salva neste navegador",
     icon: "vehicle",
-    status: "Consulta demonstrativa",
+    status: "Demonstração local",
     href: "/qis",
   },
   {
     title: "Escalas de Serviço",
-    description: "Calendário mensal e designações por data",
+    description: "Designações locais e geração experimental",
     icon: "fuel",
-    status: "Consulta demonstrativa",
+    status: "Experimento local",
     href: "/escalas",
   },
   {
     title: "Avisos e Determinações",
-    description: "Mural de publicações internas",
+    description: "Mural demonstrativo, sem publicação oficial",
     icon: "notes",
-    status: "Consulta demonstrativa",
+    status: "Demonstração local",
     href: "/avisos",
   },
   {
     title: "Passagem de Serviço",
-    description: "Dados gerais, viaturas e abastecimentos",
+    description: "Formulário em etapas com rascunhos no PostgreSQL local",
     icon: "history",
-    status: "Disponível",
+    status: "Rascunhos locais",
+    href: "/nova-passagem",
   },
 ];
+
+const moduleStatusClasses: Record<ModuleStatus, string> = {
+  "Demonstração local": "bg-slate-100 text-slate-700",
+  "Experimento local": "bg-violet-50 text-violet-800",
+  "Rascunhos locais": "bg-blue-50 text-blue-800",
+};
 
 const iconPaths: Record<ModuleIconName, ReactNode> = {
   overview: (
@@ -116,7 +128,7 @@ export default function Home() {
           <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div className="max-w-2xl">
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#356cf0]">
-                Portal institucional
+                Ambiente de desenvolvimento
               </p>
               <h1
                 className="mt-2 text-2xl font-bold tracking-tight text-[#17233a] sm:text-3xl"
@@ -125,8 +137,8 @@ export default function Home() {
                 Bem-vindo ao Portal ABM
               </h1>
               <p className="mt-3 text-sm leading-6 text-slate-600 sm:text-base">
-                Acesse a Passagem de Serviço e acompanhe os módulos internos
-                que serão reunidos neste portal.
+                Preencha a Passagem e salve rascunhos locais. Os outros módulos
+                continuam em demonstração ou experimentação.
               </p>
             </div>
             <div className="shrink-0">
@@ -138,7 +150,7 @@ export default function Home() {
                 Nova passagem de serviço
               </Link>
               <p className="mt-2 text-center text-xs text-slate-500">
-                Dados temporários · sem salvamento
+                Salvamento de rascunhos no PostgreSQL local
               </p>
             </div>
           </div>
@@ -153,8 +165,8 @@ export default function Home() {
               Módulos do portal
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              QIS, Escalas e o mural estão disponíveis em demonstrações
-              locais; os demais módulos serão construídos em etapas.
+              A Passagem salva rascunhos locais. QIS e Avisos são demonstrações;
+              a geração de Escalas é experimental.
             </p>
           </div>
 
@@ -169,11 +181,7 @@ export default function Home() {
                     <Icon className="size-5" name={module.icon} />
                   </div>
                   <span
-                    className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-                      module.status !== "Em desenvolvimento"
-                        ? "bg-emerald-50 text-emerald-800"
-                        : "bg-slate-100 text-slate-500"
-                    }`}
+                    className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${moduleStatusClasses[module.status]}`}
                   >
                     {module.status}
                   </span>
@@ -184,10 +192,10 @@ export default function Home() {
                 <p className="mt-1 min-h-10 text-sm leading-5 text-slate-600">
                   {module.description}
                 </p>
-                {module.href || module.status === "Disponível" ? (
+                {module.href ? (
                   <Link
                     className="mt-4 inline-flex min-h-10 items-center rounded-lg border border-slate-200 px-3 text-xs font-semibold text-[#245bde] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
-                    href={module.href ?? "/nova-passagem"}
+                    href={module.href}
                   >
                     {module.title === "QIS"
                       ? "Consultar QIS"
@@ -204,9 +212,10 @@ export default function Home() {
         </section>
 
         <footer className="mt-8 rounded-2xl border border-blue-100 bg-blue-50 px-5 py-4 text-xs leading-5 text-blue-950">
-          Ambiente de demonstração: ainda não há banco de dados conectado.
-          Indicadores operacionais serão exibidos quando houver dados
-          disponíveis. Use somente informações fictícias.
+          Ambiente local de desenvolvimento. Cadastro, contas e rascunhos da
+          Passagem e Escalas usam o PostgreSQL local; QIS, Avisos e designações
+          manuais usam o navegador. Nada é registro oficial. Use somente dados
+          fictícios.
         </footer>
       </div>
     </PortalShell>

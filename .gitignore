@@ -1,5 +1,11 @@
-/escala-engine/.venv/
+/escala-engine/.venv*/
 /escala-engine/.pytest_cache/
 /escala-engine/.coverage
+/escala-engine/src/*.egg-info/
 /escala-engine/**/__pycache__/
 /escala-engine/**/*.py[cod]
+/escala-engine/integration/reports/continuity-details/*.json
+/escala-engine/integration/reports/continuity-changes-2026-11-13.json
+/escala-engine/integration/reports/continuity-standard-2026-11-13.json
+/escala-engine/integration/reports/integration-demo.json
+/escala-engine/integration/reports/integration-variation.json

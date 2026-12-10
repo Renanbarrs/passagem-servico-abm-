@@ -1,0 +1,1243 @@
+{
+  "schema_version": 2,
+  "status": "FEASIBLE",
+  "period": {
+    "start_date": "2026-10-01",
+    "end_date": "2026-10-10"
+  },
+  "days": [
+    {
+      "date": "2026-10-01",
+      "auxiliary": {
+        "member_id": "A01",
+        "name": "MILITAR FICTÍCIO 15"
+      },
+      "driver": {
+        "member_id": "D09",
+        "name": "MILITAR FICTÍCIO 09"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-02",
+      "auxiliary": {
+        "member_id": "D10",
+        "name": "MILITAR FICTÍCIO 10"
+      },
+      "driver": {
+        "member_id": "D01",
+        "name": "MILITAR FICTÍCIO 01"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-03",
+      "auxiliary": {
+        "member_id": "D04",
+        "name": "MILITAR FICTÍCIO 04"
+      },
+      "driver": {
+        "member_id": "D13",
+        "name": "MILITAR FICTÍCIO 13"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-04",
+      "auxiliary": {
+        "member_id": "D03",
+        "name": "MILITAR FICTÍCIO 03"
+      },
+      "driver": {
+        "member_id": "D14",
+        "name": "MILITAR FICTÍCIO 14"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-05",
+      "auxiliary": {
+        "member_id": "A01",
+        "name": "MILITAR FICTÍCIO 15"
+      },
+      "driver": {
+        "member_id": "D08",
+        "name": "MILITAR FICTÍCIO 08"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-06",
+      "auxiliary": {
+        "member_id": "D01",
+        "name": "MILITAR FICTÍCIO 01"
+      },
+      "driver": {
+        "member_id": "D05",
+        "name": "MILITAR FICTÍCIO 05"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-07",
+      "auxiliary": {
+        "member_id": "D02",
+        "name": "MILITAR FICTÍCIO 02"
+      },
+      "driver": {
+        "member_id": "D07",
+        "name": "MILITAR FICTÍCIO 07"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-08",
+      "auxiliary": {
+        "member_id": "A02",
+        "name": "MILITAR FICTÍCIO 16"
+      },
+      "driver": {
+        "member_id": "D12",
+        "name": "MILITAR FICTÍCIO 12"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-09",
+      "auxiliary": {
+        "member_id": "A01",
+        "name": "MILITAR FICTÍCIO 15"
+      },
+      "driver": {
+        "member_id": "D06",
+        "name": "MILITAR FICTÍCIO 06"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-10",
+      "auxiliary": {
+        "member_id": "D01",
+        "name": "MILITAR FICTÍCIO 01"
+      },
+      "driver": {
+        "member_id": "D11",
+        "name": "MILITAR FICTÍCIO 11"
+      },
+      "officer_of_day": null
+    }
+  ],
+  "fairness": [
+    {
+      "member_id": "D01",
+      "name": "MILITAR FICTÍCIO 01",
+      "historical_credits": {
+        "total": 1,
+        "auxiliary": 0,
+        "driver": 1
+      },
+      "generated_credits": {
+        "total": 3,
+        "auxiliary": 2,
+        "driver": 1
+      },
+      "expected_period": {
+        "total": {
+          "numerator": 1065227,
+          "denominator": 500000
+        },
+        "auxiliary": {
+          "numerator": 1393957,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 736497,
+          "denominator": 1000000
+        }
+      },
+      "projected_expected": {
+        "total": {
+          "numerator": 2065227,
+          "denominator": 500000
+        },
+        "auxiliary": {
+          "numerator": 2393957,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 1736497,
+          "denominator": 1000000
+        }
+      },
+      "projected_credits": {
+        "total": 4,
+        "auxiliary": 2,
+        "driver": 2
+      },
+      "absolute_deviation": {
+        "total": {
+          "numerator": 65227,
+          "denominator": 500000
+        },
+        "auxiliary": {
+          "numerator": 393957,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 263503,
+          "denominator": 1000000
+        }
+      }
+    },
+    {
+      "member_id": "D02",
+      "name": "MILITAR FICTÍCIO 02",
+      "historical_credits": {
+        "total": 1,
+        "auxiliary": 1,
+        "driver": 0
+      },
+      "generated_credits": {
+        "total": 1,
+        "auxiliary": 1,
+        "driver": 0
+      },
+      "expected_period": {
+        "total": {
+          "numerator": 1008723,
+          "denominator": 1000000
+        },
+        "auxiliary": {
+          "numerator": 90773,
+          "denominator": 250000
+        },
+        "driver": {
+          "numerator": 645631,
+          "denominator": 1000000
+        }
+      },
+      "projected_expected": {
+        "total": {
+          "numerator": 2008723,
+          "denominator": 1000000
+        },
+        "auxiliary": {
+          "numerator": 340773,
+          "denominator": 250000
+        },
+        "driver": {
+          "numerator": 645631,
+          "denominator": 1000000
+        }
+      },
+      "projected_credits": {
+        "total": 2,
+        "auxiliary": 2,
+        "driver": 0
+      },
+      "absolute_deviation": {
+        "total": {
+          "numerator": 8723,
+          "denominator": 1000000
+        },
+        "auxiliary": {
+          "numerator": 159227,
+          "denominator": 250000
+        },
+        "driver": {
+          "numerator": 645631,
+          "denominator": 1000000
+        }
+      }
+    },
+    {
+      "member_id": "D03",
+      "name": "MILITAR FICTÍCIO 03",
+      "historical_credits": {
+        "total": 0,
+        "auxiliary": 0,
+        "driver": 0
+      },
+      "generated_credits": {
+        "total": 1,
+        "auxiliary": 1,
+        "driver": 0
+      },
+      "expected_period": {
+        "total": {
+          "numerator": 285577,
+          "denominator": 250000
+        },
+        "auxiliary": {
+          "numerator": 42417,
+          "denominator": 100000
+        },
+        "driver": {
+          "numerator": 359069,
+          "denominator": 500000
+        }
+      },
+      "projected_expected": {
+        "total": {
+          "numerator": 285577,
+          "denominator": 250000
+        },
+        "auxiliary": {
+          "numerator": 42417,
+          "denominator": 100000
+        },
+        "driver": {
+          "numerator": 359069,
+          "denominator": 500000
+        }
+      },
+      "projected_credits": {
+        "total": 1,
+        "auxiliary": 1,
+        "driver": 0
+      },
+      "absolute_deviation": {
+        "total": {
+          "numerator": 35577,
+          "denominator": 250000
+        },
+        "auxiliary": {
+          "numerator": 57583,
+          "denominator": 100000
+        },
+        "driver": {
+          "numerator": 359069,
+          "denominator": 500000
+        }
+      }
+    },
+    {
+      "member_id": "D04",
+      "name": "MILITAR FICTÍCIO 04",
+      "historical_credits": {
+        "total": 1,
+        "auxiliary": 0,
+        "driver": 1
+      },
+      "generated_credits": {
+        "total": 1,
+        "auxiliary": 1,
+        "driver": 0
+      },
+      "expected_period": {
+        "total": {
+          "numerator": 35697,
+          "denominator": 31250
+        },
+        "auxiliary": {
+          "numerator": 53021,
+          "denominator": 125000
+        },
+        "driver": {
+          "numerator": 89767,
+          "denominator": 125000
+        }
+      },
+      "projected_expected": {
+        "total": {
+          "numerator": 66947,
+          "denominator": 31250
+        },
+        "auxiliary": {
+          "numerator": 53021,
+          "denominator": 125000
+        },
+        "driver": {
+          "numerator": 214767,
+          "denominator": 125000
+        }
+      },
+      "projected_credits": {
+        "total": 2,
+        "auxiliary": 1,
+        "driver": 1
+      },
+      "absolute_deviation": {
+        "total": {
+          "numerator": 4447,
+          "denominator": 31250
+        },
+        "auxiliary": {
+          "numerator": 71979,
+          "denominator": 125000
+        },
+        "driver": {
+          "numerator": 89767,
+          "denominator": 125000
+        }
+      }
+    },
+    {
+      "member_id": "D05",
+      "name": "MILITAR FICTÍCIO 05",
+      "historical_credits": {
+        "total": 1,
+        "auxiliary": 0,
+        "driver": 1
+      },
+      "generated_credits": {
+        "total": 1,
+        "auxiliary": 0,
+        "driver": 1
+      },
+      "expected_period": {
+        "total": {
+          "numerator": 571153,
+          "denominator": 500000
+        },
+        "auxiliary": {
+          "numerator": 424137,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 718169,
+          "denominator": 1000000
+        }
+      },
+      "projected_expected": {
+        "total": {
+          "numerator": 1071153,
+          "denominator": 500000
+        },
+        "auxiliary": {
+          "numerator": 424137,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 1718169,
+          "denominator": 1000000
+        }
+      },
+      "projected_credits": {
+        "total": 2,
+        "auxiliary": 0,
+        "driver": 2
+      },
+      "absolute_deviation": {
+        "total": {
+          "numerator": 71153,
+          "denominator": 500000
+        },
+        "auxiliary": {
+          "numerator": 424137,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 281831,
+          "denominator": 1000000
+        }
+      }
+    },
+    {
+      "member_id": "D06",
+      "name": "MILITAR FICTÍCIO 06",
+      "historical_credits": {
+        "total": 0,
+        "auxiliary": 0,
+        "driver": 0
+      },
+      "generated_credits": {
+        "total": 1,
+        "auxiliary": 0,
+        "driver": 1
+      },
+      "expected_period": {
+        "total": {
+          "numerator": 114231,
+          "denominator": 100000
+        },
+        "auxiliary": {
+          "numerator": 424149,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 718161,
+          "denominator": 1000000
+        }
+      },
+      "projected_expected": {
+        "total": {
+          "numerator": 114231,
+          "denominator": 100000
+        },
+        "auxiliary": {
+          "numerator": 424149,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 718161,
+          "denominator": 1000000
+        }
+      },
+      "projected_credits": {
+        "total": 1,
+        "auxiliary": 0,
+        "driver": 1
+      },
+      "absolute_deviation": {
+        "total": {
+          "numerator": 14231,
+          "denominator": 100000
+        },
+        "auxiliary": {
+          "numerator": 424149,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 281839,
+          "denominator": 1000000
+        }
+      }
+    },
+    {
+      "member_id": "D07",
+      "name": "MILITAR FICTÍCIO 07",
+      "historical_credits": {
+        "total": 0,
+        "auxiliary": 0,
+        "driver": 0
+      },
+      "generated_credits": {
+        "total": 1,
+        "auxiliary": 0,
+        "driver": 1
+      },
+      "expected_period": {
+        "total": {
+          "numerator": 1142311,
+          "denominator": 1000000
+        },
+        "auxiliary": {
+          "numerator": 84829,
+          "denominator": 200000
+        },
+        "driver": {
+          "numerator": 359083,
+          "denominator": 500000
+        }
+      },
+      "projected_expected": {
+        "total": {
+          "numerator": 1142311,
+          "denominator": 1000000
+        },
+        "auxiliary": {
+          "numerator": 84829,
+          "denominator": 200000
+        },
+        "driver": {
+          "numerator": 359083,
+          "denominator": 500000
+        }
+      },
+      "projected_credits": {
+        "total": 1,
+        "auxiliary": 0,
+        "driver": 1
+      },
+      "absolute_deviation": {
+        "total": {
+          "numerator": 142311,
+          "denominator": 1000000
+        },
+        "auxiliary": {
+          "numerator": 84829,
+          "denominator": 200000
+        },
+        "driver": {
+          "numerator": 140917,
+          "denominator": 500000
+        }
+      }
+    },
+    {
+      "member_id": "D08",
+      "name": "MILITAR FICTÍCIO 08",
+      "historical_credits": {
+        "total": 1,
+        "auxiliary": 1,
+        "driver": 0
+      },
+      "generated_credits": {
+        "total": 1,
+        "auxiliary": 0,
+        "driver": 1
+      },
+      "expected_period": {
+        "total": {
+          "numerator": 35697,
+          "denominator": 31250
+        },
+        "auxiliary": {
+          "numerator": 424153,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 718151,
+          "denominator": 1000000
+        }
+      },
+      "projected_expected": {
+        "total": {
+          "numerator": 66947,
+          "denominator": 31250
+        },
+        "auxiliary": {
+          "numerator": 1424153,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 718151,
+          "denominator": 1000000
+        }
+      },
+      "projected_credits": {
+        "total": 2,
+        "auxiliary": 1,
+        "driver": 1
+      },
+      "absolute_deviation": {
+        "total": {
+          "numerator": 4447,
+          "denominator": 31250
+        },
+        "auxiliary": {
+          "numerator": 424153,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 281849,
+          "denominator": 1000000
+        }
+      }
+    },
+    {
+      "member_id": "D09",
+      "name": "MILITAR FICTÍCIO 09",
+      "historical_credits": {
+        "total": 0,
+        "auxiliary": 0,
+        "driver": 0
+      },
+      "generated_credits": {
+        "total": 1,
+        "auxiliary": 0,
+        "driver": 1
+      },
+      "expected_period": {
+        "total": {
+          "numerator": 1142301,
+          "denominator": 1000000
+        },
+        "auxiliary": {
+          "numerator": 212079,
+          "denominator": 500000
+        },
+        "driver": {
+          "numerator": 718143,
+          "denominator": 1000000
+        }
+      },
+      "projected_expected": {
+        "total": {
+          "numerator": 1142301,
+          "denominator": 1000000
+        },
+        "auxiliary": {
+          "numerator": 212079,
+          "denominator": 500000
+        },
+        "driver": {
+          "numerator": 718143,
+          "denominator": 1000000
+        }
+      },
+      "projected_credits": {
+        "total": 1,
+        "auxiliary": 0,
+        "driver": 1
+      },
+      "absolute_deviation": {
+        "total": {
+          "numerator": 142301,
+          "denominator": 1000000
+        },
+        "auxiliary": {
+          "numerator": 212079,
+          "denominator": 500000
+        },
+        "driver": {
+          "numerator": 281857,
+          "denominator": 1000000
+        }
+      }
+    },
+    {
+      "member_id": "D10",
+      "name": "MILITAR FICTÍCIO 10",
+      "historical_credits": {
+        "total": 0,
+        "auxiliary": 0,
+        "driver": 0
+      },
+      "generated_credits": {
+        "total": 1,
+        "auxiliary": 1,
+        "driver": 0
+      },
+      "expected_period": {
+        "total": {
+          "numerator": 35697,
+          "denominator": 31250
+        },
+        "auxiliary": {
+          "numerator": 424173,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 718131,
+          "denominator": 1000000
+        }
+      },
+      "projected_expected": {
+        "total": {
+          "numerator": 35697,
+          "denominator": 31250
+        },
+        "auxiliary": {
+          "numerator": 424173,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 718131,
+          "denominator": 1000000
+        }
+      },
+      "projected_credits": {
+        "total": 1,
+        "auxiliary": 1,
+        "driver": 0
+      },
+      "absolute_deviation": {
+        "total": {
+          "numerator": 4447,
+          "denominator": 31250
+        },
+        "auxiliary": {
+          "numerator": 575827,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 718131,
+          "denominator": 1000000
+        }
+      }
+    },
+    {
+      "member_id": "D11",
+      "name": "MILITAR FICTÍCIO 11",
+      "historical_credits": {
+        "total": 0,
+        "auxiliary": 0,
+        "driver": 0
+      },
+      "generated_credits": {
+        "total": 1,
+        "auxiliary": 0,
+        "driver": 1
+      },
+      "expected_period": {
+        "total": {
+          "numerator": 571151,
+          "denominator": 500000
+        },
+        "auxiliary": {
+          "numerator": 84829,
+          "denominator": 200000
+        },
+        "driver": {
+          "numerator": 718157,
+          "denominator": 1000000
+        }
+      },
+      "projected_expected": {
+        "total": {
+          "numerator": 571151,
+          "denominator": 500000
+        },
+        "auxiliary": {
+          "numerator": 84829,
+          "denominator": 200000
+        },
+        "driver": {
+          "numerator": 718157,
+          "denominator": 1000000
+        }
+      },
+      "projected_credits": {
+        "total": 1,
+        "auxiliary": 0,
+        "driver": 1
+      },
+      "absolute_deviation": {
+        "total": {
+          "numerator": 71151,
+          "denominator": 500000
+        },
+        "auxiliary": {
+          "numerator": 84829,
+          "denominator": 200000
+        },
+        "driver": {
+          "numerator": 281843,
+          "denominator": 1000000
+        }
+      }
+    },
+    {
+      "member_id": "D12",
+      "name": "MILITAR FICTÍCIO 12",
+      "historical_credits": {
+        "total": 0,
+        "auxiliary": 0,
+        "driver": 0
+      },
+      "generated_credits": {
+        "total": 1,
+        "auxiliary": 0,
+        "driver": 1
+      },
+      "expected_period": {
+        "total": {
+          "numerator": 571153,
+          "denominator": 500000
+        },
+        "auxiliary": {
+          "numerator": 212047,
+          "denominator": 500000
+        },
+        "driver": {
+          "numerator": 179553,
+          "denominator": 250000
+        }
+      },
+      "projected_expected": {
+        "total": {
+          "numerator": 571153,
+          "denominator": 500000
+        },
+        "auxiliary": {
+          "numerator": 212047,
+          "denominator": 500000
+        },
+        "driver": {
+          "numerator": 179553,
+          "denominator": 250000
+        }
+      },
+      "projected_credits": {
+        "total": 1,
+        "auxiliary": 0,
+        "driver": 1
+      },
+      "absolute_deviation": {
+        "total": {
+          "numerator": 71153,
+          "denominator": 500000
+        },
+        "auxiliary": {
+          "numerator": 212047,
+          "denominator": 500000
+        },
+        "driver": {
+          "numerator": 70447,
+          "denominator": 250000
+        }
+      }
+    },
+    {
+      "member_id": "D13",
+      "name": "MILITAR FICTÍCIO 13",
+      "historical_credits": {
+        "total": 0,
+        "auxiliary": 0,
+        "driver": 0
+      },
+      "generated_credits": {
+        "total": 1,
+        "auxiliary": 0,
+        "driver": 1
+      },
+      "expected_period": {
+        "total": {
+          "numerator": 1142303,
+          "denominator": 1000000
+        },
+        "auxiliary": {
+          "numerator": 424153,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 14363,
+          "denominator": 20000
+        }
+      },
+      "projected_expected": {
+        "total": {
+          "numerator": 1142303,
+          "denominator": 1000000
+        },
+        "auxiliary": {
+          "numerator": 424153,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 14363,
+          "denominator": 20000
+        }
+      },
+      "projected_credits": {
+        "total": 1,
+        "auxiliary": 0,
+        "driver": 1
+      },
+      "absolute_deviation": {
+        "total": {
+          "numerator": 142303,
+          "denominator": 1000000
+        },
+        "auxiliary": {
+          "numerator": 424153,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 5637,
+          "denominator": 20000
+        }
+      }
+    },
+    {
+      "member_id": "D14",
+      "name": "MILITAR FICTÍCIO 14",
+      "historical_credits": {
+        "total": 0,
+        "auxiliary": 0,
+        "driver": 0
+      },
+      "generated_credits": {
+        "total": 1,
+        "auxiliary": 0,
+        "driver": 1
+      },
+      "expected_period": {
+        "total": {
+          "numerator": 35697,
+          "denominator": 31250
+        },
+        "auxiliary": {
+          "numerator": 212073,
+          "denominator": 500000
+        },
+        "driver": {
+          "numerator": 359079,
+          "denominator": 500000
+        }
+      },
+      "projected_expected": {
+        "total": {
+          "numerator": 35697,
+          "denominator": 31250
+        },
+        "auxiliary": {
+          "numerator": 212073,
+          "denominator": 500000
+        },
+        "driver": {
+          "numerator": 359079,
+          "denominator": 500000
+        }
+      },
+      "projected_credits": {
+        "total": 1,
+        "auxiliary": 0,
+        "driver": 1
+      },
+      "absolute_deviation": {
+        "total": {
+          "numerator": 4447,
+          "denominator": 31250
+        },
+        "auxiliary": {
+          "numerator": 212073,
+          "denominator": 500000
+        },
+        "driver": {
+          "numerator": 140921,
+          "denominator": 500000
+        }
+      }
+    },
+    {
+      "member_id": "A01",
+      "name": "MILITAR FICTÍCIO 15",
+      "historical_credits": {
+        "total": 1,
+        "auxiliary": 1,
+        "driver": 0
+      },
+      "generated_credits": {
+        "total": 3,
+        "auxiliary": 3,
+        "driver": 0
+      },
+      "expected_period": {
+        "total": {
+          "numerator": 2069909,
+          "denominator": 1000000
+        },
+        "auxiliary": {
+          "numerator": 2069909,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        }
+      },
+      "projected_expected": {
+        "total": {
+          "numerator": 4069909,
+          "denominator": 1000000
+        },
+        "auxiliary": {
+          "numerator": 4069909,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        }
+      },
+      "projected_credits": {
+        "total": 4,
+        "auxiliary": 4,
+        "driver": 0
+      },
+      "absolute_deviation": {
+        "total": {
+          "numerator": 69909,
+          "denominator": 1000000
+        },
+        "auxiliary": {
+          "numerator": 69909,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        }
+      }
+    },
+    {
+      "member_id": "A02",
+      "name": "MILITAR FICTÍCIO 16",
+      "historical_credits": {
+        "total": 1,
+        "auxiliary": 1,
+        "driver": 0
+      },
+      "generated_credits": {
+        "total": 1,
+        "auxiliary": 1,
+        "driver": 0
+      },
+      "expected_period": {
+        "total": {
+          "numerator": 1083251,
+          "denominator": 1000000
+        },
+        "auxiliary": {
+          "numerator": 1083251,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        }
+      },
+      "projected_expected": {
+        "total": {
+          "numerator": 2083251,
+          "denominator": 1000000
+        },
+        "auxiliary": {
+          "numerator": 2083251,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        }
+      },
+      "projected_credits": {
+        "total": 2,
+        "auxiliary": 2,
+        "driver": 0
+      },
+      "absolute_deviation": {
+        "total": {
+          "numerator": 83251,
+          "denominator": 1000000
+        },
+        "auxiliary": {
+          "numerator": 83251,
+          "denominator": 1000000
+        },
+        "driver": {
+          "numerator": 0,
+          "denominator": 1
+        }
+      }
+    }
+  ],
+  "objective": {
+    "total": {
+      "numerator": 2,
+      "denominator": 1
+    },
+    "functions": {
+      "numerator": 6164433,
+      "denominator": 500000
+    },
+    "weekly_total": {
+      "numerator": 3813281,
+      "denominator": 250000
+    },
+    "weekly_functions": {
+      "numerator": 5979161,
+      "denominator": 250000
+    },
+    "spacing_penalty": {
+      "numerator": 16,
+      "denominator": 1
+    },
+    "J1_total_accumulated": {
+      "numerator": 2,
+      "denominator": 1
+    },
+    "J2_functions_accumulated": {
+      "numerator": 6164433,
+      "denominator": 500000
+    },
+    "J3_total_weekly": {
+      "numerator": 3813281,
+      "denominator": 250000
+    },
+    "J4_functions_weekly": {
+      "numerator": 5979161,
+      "denominator": 250000
+    },
+    "P8": {
+      "numerator": 16,
+      "denominator": 1
+    }
+  },
+  "diagnostics": [],
+  "warnings": [
+    "A fase 2 (functions_accumulated) encontrou uma escala válida, mas não provou seu ótimo; as fases seguintes não foram executadas."
+  ],
+  "solver": {
+    "wall_time_seconds": 30.010209800000666,
+    "branches": 151170,
+    "conflicts": 6845,
+    "objective_value": 12328866.0,
+    "best_objective_bound": 12055080.0,
+    "phase_statuses": {
+      "total_accumulated": "OPTIMAL",
+      "functions_accumulated": "FEASIBLE",
+      "total_weekly": "NOT_RUN",
+      "functions_weekly": "NOT_RUN",
+      "spacing": "NOT_RUN"
+    },
+    "phase_results": {
+      "total_accumulated": {
+        "status": "OPTIMAL",
+        "wall_time_seconds": 0.089964,
+        "model_build_seconds": 0.024723799999264884,
+        "remaining_budget_seconds": 29.99931749999996,
+        "model_variables": 444,
+        "model_constraints": 689,
+        "solution_hint_variables": 0,
+        "duty_variables": 0,
+        "justice_deviation_variables": 144,
+        "accumulated_deviation_domain_upper_sum": 152270272,
+        "accumulated_deviation_domain_upper_max": 4130454,
+        "weekly_deviation_domain_upper_sum": 480000000,
+        "weekly_deviation_domain_upper_max": 6000000,
+        "spacing_pair_variables": 0,
+        "objective_expression_terms": 16,
+        "branches": 724,
+        "conflicts": 0,
+        "best_objective_bound": 2000000.0,
+        "candidate_objective": 2000000,
+        "certified_optimum": 2000000,
+        "absolute_gap": 0.0,
+        "relative_gap": 0.0,
+        "final_schedule_objective": 2000000
+      },
+      "functions_accumulated": {
+        "status": "FEASIBLE",
+        "wall_time_seconds": 29.8942668,
+        "model_build_seconds": 0.009510100000625243,
+        "remaining_budget_seconds": 29.89246379999895,
+        "model_variables": 444,
+        "model_constraints": 690,
+        "solution_hint_variables": 444,
+        "duty_variables": 0,
+        "justice_deviation_variables": 144,
+        "accumulated_deviation_domain_upper_sum": 152270272,
+        "accumulated_deviation_domain_upper_max": 4130454,
+        "weekly_deviation_domain_upper_sum": 480000000,
+        "weekly_deviation_domain_upper_max": 6000000,
+        "spacing_pair_variables": 0,
+        "objective_expression_terms": 32,
+        "branches": 150446,
+        "conflicts": 6845,
+        "best_objective_bound": 12055080.0,
+        "candidate_objective": 12328866,
+        "certified_optimum": null,
+        "absolute_gap": 273786.0,
+        "relative_gap": 0.02220690856725996,
+        "final_schedule_objective": 12328866
+      }
+    },
+    "last_certified_phase": 1,
+    "operational_mode": "certified",
+    "operational_time_seconds": 10.0,
+    "operational_heuristic_wall_time_seconds": 0.0,
+    "heuristic_phase_statuses": {
+      "total_accumulated": "NOT_RUN",
+      "functions_accumulated": "NOT_RUN",
+      "total_weekly": "NOT_RUN",
+      "functions_weekly": "NOT_RUN",
+      "spacing": "NOT_RUN"
+    },
+    "heuristic_phase_results": {},
+    "expectation_scale": 1000000,
+    "objective_scale": 1000000,
+    "max_time_seconds": 30.0,
+    "num_search_workers": 1,
+    "random_seed": 0,
+    "model_build_seconds": 0.024723799999264884,
+    "total_optimization_seconds": 30.03493359999993,
+    "primary_status": "OPTIMAL",
+    "weekly_status": "NOT_RUN",
+    "spacing_status": "NOT_RUN",
+    "spacing_objective_value": null
+  }
+}

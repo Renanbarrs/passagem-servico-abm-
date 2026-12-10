@@ -13,9 +13,11 @@ export default function DutyRostersPage() {
             Escalas de Serviço
           </h1>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-            Consulte as designações por data. Na simulação de administrador,
-            cadastre manualmente participantes e observações; nenhuma escala é
-            gerada automaticamente.
+            Consulte designações locais, use os militares do cadastro central
+            e experimente a geração pelo motor Python. O laboratório de três
+            dezenas demonstra a justiça acumulada com uma turma fictícia.
+            Resultados podem ser salvos como rascunhos fictícios, sem publicação
+            nem atualização da contabilidade oficial.
           </p>
         </div>
         <DutyRosterWorkspace />

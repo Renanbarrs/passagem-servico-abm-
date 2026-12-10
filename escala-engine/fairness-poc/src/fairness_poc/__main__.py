@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+from functools import lru_cache
 import json
 import math
 import sys
@@ -267,14 +268,21 @@ def pricing_lower_bound(pricing: dict[str, Any]) -> float:
     )
 
 
-def solve_pricing_highs(
-    problem: Problem,
-    gradient: np.ndarray | None = None,
-    max_time_seconds: float = 10.0,
-) -> tuple[np.ndarray, dict[str, Any]]:
+@lru_cache(maxsize=16)
+def _pricing_constraint_structure(
+    coordinates: tuple[tuple[str, date, str], ...],
+    member_ids: tuple[str, ...],
+    days: tuple[date, ...],
+) -> tuple[Any, tuple[float, ...], tuple[float, ...]]:
     coordinate_index = {
-        coordinate: index for index, coordinate in enumerate(problem.coordinates)
+        coordinate: index for index, coordinate in enumerate(coordinates)
     }
+    indices_by_day_role: dict[tuple[date, str], list[int]] = {}
+    indices_by_member_day: dict[tuple[str, date], list[int]] = {}
+    for (member_id, service_date, role), index in coordinate_index.items():
+        indices_by_day_role.setdefault((service_date, role), []).append(index)
+        indices_by_member_day.setdefault((member_id, service_date), []).append(index)
+
     row_indices: list[int] = []
     column_indices: list[int] = []
     coefficients: list[float] = []
@@ -294,69 +302,73 @@ def solve_pricing_highs(
             column_indices.append(index)
             coefficients.append(1.0)
 
-    for service_date in problem.days:
+    for service_date in days:
         for role in ROLES:
             add_constraint(
-                [
-                    index
-                    for (member_id, current_date, current_role), index
-                    in coordinate_index.items()
-                    if current_date == service_date and current_role == role
-                ],
+                indices_by_day_role.get((service_date, role), []),
                 1.0,
                 1.0,
             )
 
-    for member in problem.scenario.members:
+    for member_id in member_ids:
         eligible_dates = [
             service_date
-            for service_date in problem.days
-            if any(
-                (member.id, service_date, role) in coordinate_index
-                for role in ROLES
-            )
+            for service_date in days
+            if (member_id, service_date) in indices_by_member_day
         ]
         for service_date in eligible_dates:
-            same_day = [
-                coordinate_index[(member.id, service_date, role)]
-                for role in ROLES
-                if (member.id, service_date, role) in coordinate_index
-            ]
+            same_day = indices_by_member_day[(member_id, service_date)]
             if len(same_day) > 1:
                 add_constraint(same_day, 0.0, 1.0)
         for first_index, first_date in enumerate(eligible_dates):
             for second_date in eligible_dates[first_index + 1 :]:
                 if (second_date - first_date).days < MIN_REST_DAYS:
                     add_constraint(
-                        [
-                            coordinate_index[(member.id, current_date, role)]
-                            for current_date in (first_date, second_date)
-                            for role in ROLES
-                            if (member.id, current_date, role) in coordinate_index
-                        ],
+                        indices_by_member_day[(member_id, first_date)]
+                        + indices_by_member_day[(member_id, second_date)],
                         0.0,
                         1.0,
                     )
 
     constraint_matrix = coo_matrix(
         (coefficients, (row_indices, column_indices)),
-        shape=(len(lower_bounds), len(problem.coordinates)),
+        shape=(len(lower_bounds), len(coordinates)),
     ).tocsr()
+    return constraint_matrix, tuple(lower_bounds), tuple(upper_bounds)
+
+
+def solve_pricing_highs(
+    problem: Problem,
+    gradient: np.ndarray | None = None,
+    max_time_seconds: float = 10.0,
+) -> tuple[np.ndarray, dict[str, Any]]:
+    model_build_started = time.monotonic()
+    coordinate_index = {
+        coordinate: index for index, coordinate in enumerate(problem.coordinates)
+    }
+    constraint_matrix, lower_bounds, upper_bounds = _pricing_constraint_structure(
+        problem.coordinates,
+        tuple(member.id for member in problem.scenario.members),
+        problem.days,
+    )
     objective = (
         np.zeros(len(problem.coordinates), dtype=float)
         if gradient is None
         else np.asarray(gradient, dtype=float)
     )
+    constraints = LinearConstraint(
+        constraint_matrix,
+        np.asarray(lower_bounds),
+        np.asarray(upper_bounds),
+    )
+    bounds = Bounds(0.0, 1.0)
+    model_build_seconds = time.monotonic() - model_build_started
     started = time.monotonic()
     result = milp(
         c=objective,
         integrality=np.ones(len(problem.coordinates), dtype=np.uint8),
-        bounds=Bounds(0.0, 1.0),
-        constraints=LinearConstraint(
-            constraint_matrix,
-            np.asarray(lower_bounds),
-            np.asarray(upper_bounds),
-        ),
+        bounds=bounds,
+        constraints=constraints,
         options={
             "presolve": True,
             "time_limit": max_time_seconds,
@@ -401,6 +413,7 @@ def solve_pricing_highs(
         "best_bound": float(best_bound) if best_bound is not None else None,
         "bound_safety_tolerance": 1e-10,
         "wall_time_seconds": elapsed,
+        "model_build_seconds": model_build_seconds,
         "mip_gap": getattr(result, "mip_gap", None),
         "node_count": getattr(result, "mip_node_count", None),
         "integrality_violation": integrality_violation,

@@ -1,17 +1,23 @@
 "use client";
 
 import { useMemo, useState, type KeyboardEvent } from "react";
-import type { ParticipantOption } from "@/data/participant-options";
+import type { PersonnelSelectionOption } from "@/lib/personnel/types";
 
 type ParticipantSearchProps = {
   id: string;
   label: string;
   value: string;
-  options: ParticipantOption[];
+  options: PersonnelSelectionOption[];
   hint: string;
   error?: string;
   selectionRequired: boolean;
-  onChange: (value: string, selectedId: string | null) => void;
+  selectedId?: string | null;
+  allowExternal?: boolean;
+  onChange: (
+    value: string,
+    selectedId: string | null,
+    selectedOption?: PersonnelSelectionOption | null,
+  ) => void;
 };
 
 const inputClassName =
@@ -33,6 +39,8 @@ export default function ParticipantSearch({
   hint,
   error,
   selectionRequired,
+  selectedId = null,
+  allowExternal = false,
   onChange,
 }: ParticipantSearchProps) {
   const [open, setOpen] = useState(false);
@@ -44,7 +52,9 @@ export default function ParticipantSearch({
   const matches = useMemo(() => {
     const query = normalizeSearch(value);
     return options.filter((option) =>
-      normalizeSearch(option.name).includes(query),
+      normalizeSearch(
+        `${option.name} ${option.fullName} ${option.rank} ${option.category}`,
+      ).includes(query),
     );
   }, [options, value]);
 
@@ -71,7 +81,7 @@ export default function ParticipantSearch({
     if (event.key === "Enter" && open && matches[activeIndex]) {
       event.preventDefault();
       const option = matches[activeIndex];
-      onChange(option.name, option.id);
+      onChange(option.name, option.id, option);
       setOpen(false);
     }
   }
@@ -98,7 +108,7 @@ export default function ParticipantSearch({
         id={id}
         onBlur={() => setOpen(false)}
         onChange={(event) => {
-          onChange(event.target.value, null);
+          onChange(event.target.value, null, null);
           setActiveIndex(0);
           setOpen(true);
         }}
@@ -120,6 +130,25 @@ export default function ParticipantSearch({
           {error}
         </p>
       ) : null}
+      {selectedId ? (
+        (() => {
+          const selected = options.find((option) => option.id === selectedId);
+          return selected ? (
+            <p className="mt-1 text-xs font-medium text-emerald-800" role="status">
+              Cadastrado: {selected.name} · {selected.rank} ·{" "}
+              {selected.category === "officer" ? "Oficial" : "Praça"} — {selected.fullName}
+            </p>
+          ) : (
+            <p className="mt-1 text-xs font-medium text-amber-800" role="status">
+              O militar selecionado não está disponível para esta data. Selecione novamente.
+            </p>
+          );
+        })()
+      ) : allowExternal && value.trim() ? (
+        <p className="mt-1 text-xs font-medium text-amber-800" role="status">
+          Texto sem vínculo ao cadastro central.
+        </p>
+      ) : null}
 
       {open ? (
         <div
@@ -139,19 +168,22 @@ export default function ParticipantSearch({
                 id={`${listId}-${index}`}
                 key={option.id}
                 onClick={() => {
-                  onChange(option.name, option.id);
+                  onChange(option.name, option.id, option);
                   setOpen(false);
                 }}
                 onMouseDown={(event) => event.preventDefault()}
                 role="option"
                 type="button"
               >
-                {option.name}
+                <span className="block font-semibold">{option.name}</span>
+                <span className="mt-0.5 block text-xs text-slate-500">
+                  {option.rank} · {option.category === "officer" ? "Oficial" : "Praça"} · {option.fullName}
+                </span>
               </button>
             ))
           ) : (
             <p className="px-3 py-2.5 text-sm text-slate-500">
-              {selectionRequired
+              {selectionRequired || !allowExternal
                 ? "Nenhum militar encontrado. Tente outro trecho."
                 : "Nenhuma sugestão encontrada. Você pode informar um oficial externo."}
             </p>

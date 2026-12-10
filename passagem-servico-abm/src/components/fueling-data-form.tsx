@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import ParticipantSearch from "@/components/participant-search";
-import { personnelOptions } from "@/data/participant-options";
+import { usePersonnelOptions } from "@/lib/personnel/use-personnel-options";
+import type { PersonnelCategory } from "@/lib/personnel/ranks";
 import type { VehicleData, VehicleId } from "@/components/vehicle-data-form";
 import {
   isDateTimeWithinPeriod,
@@ -11,13 +12,16 @@ import {
   type ServicePeriod,
 } from "@/lib/passage/validation";
 
-type FuelingDraft = {
+export type FuelingDraft = {
   id: number;
   vehicleId: VehicleId | "";
   date: string;
   time: string;
   responsible: string;
   responsibleId: string | null;
+  responsibleFullName: string | null;
+  responsibleRank: string | null;
+  responsibleCategory: PersonnelCategory | null;
   odometer: string;
   liters: string;
   amount: string;
@@ -35,11 +39,20 @@ export type ValidatedFueling = {
   time: string;
   responsible: string;
   responsibleId: string;
+  responsibleFullName: string | null;
+  responsibleRank: string | null;
+  responsibleCategory: PersonnelCategory | null;
   odometer: number;
   liters: number;
   amount: number;
   balance: number;
   receiptName: string;
+};
+
+export type FuelingDataDraft = {
+  entries: ValidatedFueling[];
+  current: FuelingDraft;
+  nextId: number;
 };
 
 type FuelingDataFormProps = {
@@ -48,6 +61,8 @@ type FuelingDataFormProps = {
   onBack: () => void;
   onContinue: (fuelings: ValidatedFueling[]) => void;
   onEdit: () => void;
+  initialValue: FuelingDataDraft;
+  onDraftChange: (data: FuelingDataDraft) => void;
 };
 
 const vehicles: { id: VehicleId; model: string }[] = [
@@ -74,11 +89,22 @@ function createFueling(id: number, date = ""): FuelingDraft {
     time: "",
     responsible: "",
     responsibleId: null,
+    responsibleFullName: null,
+    responsibleRank: null,
+    responsibleCategory: null,
     odometer: "",
     liters: "",
     amount: "",
     balance: "",
     receiptName: "",
+  };
+}
+
+export function createInitialFuelingData(): FuelingDataDraft {
+  return {
+    entries: [],
+    current: createFueling(0, getTodayDate()),
+    nextId: 1,
   };
 }
 
@@ -211,6 +237,9 @@ function validateFueling(
       time: fueling.time,
       responsible: fueling.responsible.trim(),
       responsibleId: fueling.responsibleId,
+      responsibleFullName: fueling.responsibleFullName,
+      responsibleRank: fueling.responsibleRank,
+      responsibleCategory: fueling.responsibleCategory,
       odometer,
       liters,
       amount,
@@ -226,13 +255,21 @@ export default function FuelingDataForm({
   onBack,
   onContinue,
   onEdit,
+  initialValue,
+  onDraftChange,
 }: FuelingDataFormProps) {
-  const nextId = useRef(1);
-  const [draft, setDraft] = useState<FuelingDraft>(() => createFueling(0));
-  const [fuelings, setFuelings] = useState<ValidatedFueling[]>([]);
+  const nextId = useRef(initialValue.nextId);
+  const [draft, setDraft] = useState<FuelingDraft>(initialValue.current);
+  const [fuelings, setFuelings] = useState<ValidatedFueling[]>(
+    initialValue.entries,
+  );
   const [errors, setErrors] = useState<FuelingErrors>({});
   const [success, setSuccess] = useState(false);
   const [entryError, setEntryError] = useState("");
+  const responsibleOptions = usePersonnelOptions({
+    date: draft.date,
+    eligibility: "auxiliary-or-driver",
+  });
 
   function getInvalidSavedFueling() {
     return fuelings.find((fueling) => {
@@ -250,17 +287,30 @@ export default function FuelingDataForm({
   }
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDraft((current) =>
-        current.date ? current : { ...current, date: getTodayDate() },
-      );
-    }, 0);
-
-    return () => window.clearTimeout(timer);
-  }, []);
+    onDraftChange({
+      entries: fuelings,
+      current: draft,
+      nextId: nextId.current,
+    });
+  }, [draft, fuelings, onDraftChange]);
 
   function addFueling() {
     onEdit();
+    if (draft.responsibleId) {
+      if (responsibleOptions.loading || responsibleOptions.error) {
+        setEntryError(
+          "Não foi possível validar o responsável no cadastro central. Verifique a conexão com o banco.",
+        );
+        return;
+      }
+      if (!responsibleOptions.options.some(({ id }) => id === draft.responsibleId)) {
+        setErrors({
+          responsible:
+            "O responsável não possui habilitação válida para esta data. Selecione novamente.",
+        });
+        return;
+      }
+    }
     const result = validateFueling(draft, vehicleData, servicePeriod);
     setErrors(result.errors);
     const normalized = result.normalized;
@@ -315,6 +365,18 @@ export default function FuelingDataForm({
     );
     if (hasDraftContent) {
       const result = validateFueling(draft, vehicleData, servicePeriod);
+      if (
+        draft.responsibleId &&
+        (responsibleOptions.loading ||
+          Boolean(responsibleOptions.error) ||
+          !responsibleOptions.options.some(({ id }) => id === draft.responsibleId))
+      ) {
+        setEntryError(
+          "Não foi possível confirmar a habilitação do responsável nesta data. Selecione novamente após verificar a conexão com o cadastro central.",
+        );
+        setSuccess(false);
+        return;
+      }
       const normalized = result.normalized;
       if (!normalized) {
         setErrors(result.errors);
@@ -440,7 +502,14 @@ export default function FuelingDataForm({
                     className={`${inputClassName} ${fuelingErrors.date ? "border-red-600" : ""}`}
                     id={`${prefix}-date`}
                     onChange={(event) =>
-                      updateDraft({ date: event.target.value })
+                      updateDraft({
+                        date: event.target.value,
+                        responsible: "",
+                        responsibleId: null,
+                        responsibleFullName: null,
+                        responsibleRank: null,
+                        responsibleCategory: null,
+                      })
                     }
                     type="date"
                     value={fueling.date}
@@ -490,13 +559,33 @@ export default function FuelingDataForm({
                   hint="Selecione o Condutor ou Auxiliar de Dia na lista."
                   id={`${prefix}-responsible`}
                   label="Responsável"
-                  onChange={(responsible, responsibleId) =>
-                    updateDraft({ responsible, responsibleId })
+                  onChange={(responsible, responsibleId, selected) =>
+                    updateDraft({
+                      responsible,
+                      responsibleId,
+                      responsibleFullName: selected?.fullName ?? null,
+                      responsibleRank: selected?.rank ?? null,
+                      responsibleCategory: selected?.category ?? null,
+                    })
                   }
-                  options={personnelOptions}
+                  options={responsibleOptions.options}
+                  selectedId={fueling.responsibleId}
                   selectionRequired
                   value={fueling.responsible}
                 />
+                {responsibleOptions.error ? (
+                  <p className="text-xs font-medium text-red-700" role="alert">
+                    Não foi possível consultar os militares no banco. Nenhuma lista fictícia será usada.
+                  </p>
+                ) : responsibleOptions.loading ? (
+                  <p className="text-xs text-slate-600" role="status">
+                    Consultando militares habilitados...
+                  </p>
+                ) : responsibleOptions.options.length === 0 ? (
+                  <p className="text-xs text-amber-900" role="status">
+                    Nenhum militar ativo com habilitação válida para esta data.
+                  </p>
+                ) : null}
 
                 <div>
                   <label
@@ -692,7 +781,7 @@ export default function FuelingDataForm({
                   </label>
                   {fueling.receiptName ? (
                     <p className="mt-1.5 text-xs text-slate-600">
-                      Arquivo selecionado: {fueling.receiptName}
+                      Nome informado: {fueling.receiptName} · arquivo não salvo
                       <button
                         className="ml-2 font-semibold text-red-700 underline underline-offset-2"
                         onClick={() =>
@@ -710,8 +799,8 @@ export default function FuelingDataForm({
                     </p>
                   ) : null}
                   <p className="mt-1.5 text-xs leading-5 text-slate-500">
-                    Apenas imagens. Nesta demonstração, o arquivo não é enviado
-                    nem salvo.
+                    Apenas imagens. O arquivo não é enviado nem persistido;
+                    será necessário selecioná-lo novamente após reabrir o rascunho.
                   </p>
                 </div>
         </div>
@@ -768,13 +857,13 @@ export default function FuelingDataForm({
                     }`}
                   >
                     {savedFueling.receiptName
-                      ? "Comprovante anexado"
+                      ? "Arquivo não persistido"
                       : "Sem comprovante"}
                   </span>
                 </div>
                 {savedFueling.receiptName ? (
                   <p className="mt-1 text-xs text-slate-500">
-                    {savedFueling.receiptName}
+                    Nome informado: {savedFueling.receiptName} · arquivo não salvo
                   </p>
                 ) : null}
               </div>
@@ -823,7 +912,8 @@ export default function FuelingDataForm({
             </>
           )}
           <p className="mt-1">
-            Os dados são temporários e serão perdidos ao recarregar a página.
+            Use “Salvar rascunho” para recuperar os lançamentos após fechar a
+            página. Arquivos de comprovante não são armazenados.
           </p>
         </div>
       ) : null}
