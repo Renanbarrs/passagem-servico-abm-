@@ -566,16 +566,20 @@ Qualquer implantação real depende de autorização.
 
 ## 7. Como o Copilot deve retomar o trabalho
 
-### Estado do Git na última conferência
+### Estado atual do Git (10/12/2026)
 
-Em 10/12/2026, a branch era `poc-justica-marginais`, com upstream
-`origin/poc-justica-marginais`. Havia muitas alterações locais staged das
-etapas anteriores e desta revisão; nenhum commit ou push foi feito. O
-staging contém código, migrações, relatórios resumidos e documentação.
-Antes de enviar ao GitHub, revisar `git status` e `git diff --cached`;
-evitar `git add .` sem inspecionar cada arquivo. Não incluir `.env`,
-`.env.local`, credenciais, ambientes virtuais ou dados reais. O remoto
-configurado é `origin` no repositório `Renanbarrs/passagem-servico-abm-`.
+O commit `b6c7472` (`Atualiza Portal ABM, motor e documentação`) foi enviado
+à branch `poc-justica-marginais`. A PR #1 foi mesclada na `main`; o checkout
+local foi atualizado com `git pull --ff-only origin main` e está em
+`3b2a653`, igual a `origin/main`, sem alterações locais pendentes. A PR foi
+originalmente aberta para a PoC de justiça, mas acabou incluindo também as
+mudanças do Portal, do motor experimental e da documentação.
+
+Para iniciar a próxima etapa, trabalhe a partir de `main` atualizado e crie
+uma nova branch para a tarefa. Antes de cada envio futuro, revise a lista de
+arquivos e o diff preparado; não inclua `.env`, `.env.local`, credenciais,
+ambientes virtuais ou dados reais. O remoto configurado é `origin`, no
+repositório `Renanbarrs/passagem-servico-abm-`.
 
 Ao abrir o repositório no outro computador:
 
@@ -612,9 +616,10 @@ Uma instrução curta para iniciar a próxima conversa:
 
 ### Revisão de continuidade — 09–10/12/2026
 
-- O branch permanece `poc-justica-marginais`, sem commit ou push. Há muitas
-  alterações locais staged das etapas anteriores e atuais; não use `git add .`
-  sem revisar o staging completo. Não há arquivos não rastreados. Foram
+- Snapshot da conferência de 09–10/12/2026: a branch era
+  `poc-justica-marginais`, ainda sem commit ou push. Havia muitas alterações
+  staged das etapas anteriores e atuais; não use `git add .` sem revisar o
+  staging completo. Não havia arquivos não rastreados. Foram
   removidos oito JSONs de execução gerados (detalhes brutos da PoC/integração,
   relatórios completos `integration-demo` e `integration-variation`, e
   snapshots `continuity-*`), pois não são entradas de runtime/teste e podem
@@ -654,10 +659,10 @@ Uma instrução curta para iniciar a próxima conversa:
   build e `npm audit` passaram no checkout principal. O worktree temporário
   do upgrade foi removido após a integração. Nenhuma atualização foi
   commitada ou enviada.
-- A GitHub PR #1 continua sendo a PoC de justiça. Não foi criada outra PR.
-  Não há workflows em `.github/workflows`; os testes atuais são executados
-  manualmente. Os arquivos de dependência atualizados continuam staged junto
-  das demais alterações locais; não foi feito commit nem push.
+- Naquela conferência, a PR #1 ainda era a PoC de justiça e não havia sido
+  criada outra PR. Não há workflows em `.github/workflows`; os testes atuais
+  são executados manualmente. Os arquivos de dependência ainda estavam staged
+  junto às demais alterações; o commit e o push ocorreram posteriormente.
 
 ### Etapa 17B — validação autenticada do Histórico (10/12/2026)
 
@@ -702,9 +707,11 @@ Uma instrução curta para iniciar a próxima conversa:
 - O limite de 100 é uma limitação conhecida: pesquisa e listagem não cobrem
   registros mais antigos; paginação ou filtros no servidor ficam para uma
   etapa futura. Não há histórico oficial, finalização ou publicação.
-- Estado Git observado ao final: branch `poc-justica-marginais`, 0 arquivos
+- Snapshot do Git ao término da validação, antes do envio posterior: branch
+  `poc-justica-marginais`, 0 arquivos
   staged, 55 caminhos rastreados com mudanças unstaged (incluindo uma
   exclusão que já existia no início) e 121 caminhos não rastreados. Todas as
-  alterações locais foram preservadas; nenhuma foi descartada. Não houve
-  `git add`, commit, push, reset, restore, clean ou stash, e `.env`/
-  `.env.local` não foram alterados.
+  alterações locais foram preservadas naquele momento; nenhuma foi
+  descartada. Depois, o lote foi preparado, commitado e enviado, conforme o
+  estado atual registrado no início desta seção. `.env`/`.env.local` não
+  foram alterados.
