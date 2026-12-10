@@ -30,7 +30,7 @@ def result_to_dict(result: GenerationResult) -> dict:
         }
 
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "status": result.status,
         "period": {
             "start_date": result.period.start_date.isoformat(),

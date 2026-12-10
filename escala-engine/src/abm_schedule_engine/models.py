@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 from fractions import Fraction
-from typing import Literal
+from typing import Any, Literal
 
 Role = Literal["auxiliary", "driver"]
 
@@ -41,6 +41,14 @@ class FairnessBaseline:
 
 
 @dataclass(frozen=True)
+class DailyMarginal:
+    date: date
+    member_id: str
+    auxiliary_units: int
+    driver_units: int
+
+
+@dataclass(frozen=True)
 class Credit:
     date: date
     role: Role
@@ -67,6 +75,8 @@ class GenerationRequest:
     unavailabilities: tuple[Unavailability, ...]
     fairness_baseline: dict[str, FairnessBaseline]
     historical_services: tuple[HistoricalService, ...]
+    expectation_scale: int
+    daily_marginals: tuple[DailyMarginal, ...]
 
 
 @dataclass(frozen=True)
@@ -98,4 +108,4 @@ class GenerationResult:
     objective: dict[str, Fraction] | None
     diagnostics: tuple[str, ...]
     warnings: tuple[str, ...]
-    solver: dict[str, float | int | str]
+    solver: dict[str, Any]

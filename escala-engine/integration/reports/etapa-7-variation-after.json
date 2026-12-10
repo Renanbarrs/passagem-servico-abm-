@@ -1,0 +1,253 @@
+{
+  "scenario_id": "demo-16-militares-10-dias",
+  "scenario": "f?rias de A02 em 03?05/10, retorno 06/10 e ingresso D15 em 06/10",
+  "request_sha256": "185cd153c972485f716e5e4a0218acc61b5a6e47ba68002162df2b78394e65a0",
+  "status": "FEASIBLE",
+  "last_certified_phase": 1,
+  "phase_statuses": {
+    "total_accumulated": "OPTIMAL",
+    "functions_accumulated": "FEASIBLE",
+    "total_weekly": "NOT_RUN",
+    "functions_weekly": "NOT_RUN",
+    "spacing": "NOT_RUN"
+  },
+  "objective": {
+    "total": {
+      "numerator": 261309,
+      "denominator": 100000
+    },
+    "functions": {
+      "numerator": 1328247,
+      "denominator": 100000
+    },
+    "weekly_total": {
+      "numerator": 3929769,
+      "denominator": 250000
+    },
+    "weekly_functions": {
+      "numerator": 11575993,
+      "denominator": 500000
+    },
+    "spacing_penalty": {
+      "numerator": 16,
+      "denominator": 1
+    },
+    "J1_total_accumulated": {
+      "numerator": 261309,
+      "denominator": 100000
+    },
+    "J2_functions_accumulated": {
+      "numerator": 1328247,
+      "denominator": 100000
+    },
+    "J3_total_weekly": {
+      "numerator": 3929769,
+      "denominator": 250000
+    },
+    "J4_functions_weekly": {
+      "numerator": 11575993,
+      "denominator": 500000
+    },
+    "P8": {
+      "numerator": 16,
+      "denominator": 1
+    }
+  },
+  "elapsed_wall_seconds": 30.039937499997905,
+  "phase_results": {
+    "total_accumulated": {
+      "status": "OPTIMAL",
+      "wall_time_seconds": 0.15187900000000001,
+      "model_build_seconds": 0.02397009999549482,
+      "remaining_budget_seconds": 29.99932400000398,
+      "model_variables": 460,
+      "model_constraints": 698,
+      "solution_hint_variables": 0,
+      "duty_variables": 0,
+      "justice_deviation_variables": 153,
+      "accumulated_deviation_domain_upper_sum": 158245540,
+      "accumulated_deviation_domain_upper_max": 4123604,
+      "weekly_deviation_domain_upper_sum": 510000000,
+      "weekly_deviation_domain_upper_max": 6000000,
+      "spacing_pair_variables": 0,
+      "objective_expression_terms": 17,
+      "branches": 759,
+      "conflicts": 0,
+      "best_objective_bound": 2613090.0,
+      "candidate_objective": 2613090,
+      "certified_optimum": 2613090,
+      "absolute_gap": 0.0,
+      "relative_gap": 0.0
+    },
+    "functions_accumulated": {
+      "status": "FEASIBLE",
+      "wall_time_seconds": 29.827497400000002,
+      "model_build_seconds": 0.013556600002630148,
+      "remaining_budget_seconds": 29.8259876000011,
+      "model_variables": 460,
+      "model_constraints": 699,
+      "solution_hint_variables": 460,
+      "duty_variables": 0,
+      "justice_deviation_variables": 153,
+      "accumulated_deviation_domain_upper_sum": 158245540,
+      "accumulated_deviation_domain_upper_max": 4123604,
+      "weekly_deviation_domain_upper_sum": 510000000,
+      "weekly_deviation_domain_upper_max": 6000000,
+      "spacing_pair_variables": 0,
+      "objective_expression_terms": 34,
+      "branches": 169674,
+      "conflicts": 8315,
+      "best_objective_bound": 13071796.0,
+      "candidate_objective": 13282470,
+      "certified_optimum": null,
+      "absolute_gap": 210674.0,
+      "relative_gap": 0.015861055963235754
+    }
+  },
+  "operational_validation": {
+    "valid": true,
+    "violations": []
+  },
+  "objective_issues": [],
+  "assignments": [
+    {
+      "date": "2026-10-01",
+      "auxiliary": {
+        "member_id": "A01",
+        "name": "MILITAR FICTÍCIO 15"
+      },
+      "driver": {
+        "member_id": "D13",
+        "name": "MILITAR FICTÍCIO 13"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-02",
+      "auxiliary": {
+        "member_id": "D01",
+        "name": "MILITAR FICTÍCIO 01"
+      },
+      "driver": {
+        "member_id": "D12",
+        "name": "MILITAR FICTÍCIO 12"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-03",
+      "auxiliary": {
+        "member_id": "D09",
+        "name": "MILITAR FICTÍCIO 09"
+      },
+      "driver": {
+        "member_id": "D11",
+        "name": "MILITAR FICTÍCIO 11"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-04",
+      "auxiliary": {
+        "member_id": "D04",
+        "name": "MILITAR FICTÍCIO 04"
+      },
+      "driver": {
+        "member_id": "D08",
+        "name": "MILITAR FICTÍCIO 08"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-05",
+      "auxiliary": {
+        "member_id": "A01",
+        "name": "MILITAR FICTÍCIO 15"
+      },
+      "driver": {
+        "member_id": "D06",
+        "name": "MILITAR FICTÍCIO 06"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-06",
+      "auxiliary": {
+        "member_id": "D14",
+        "name": "MILITAR FICTÍCIO 14"
+      },
+      "driver": {
+        "member_id": "D01",
+        "name": "MILITAR FICTÍCIO 01"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-07",
+      "auxiliary": {
+        "member_id": "D02",
+        "name": "MILITAR FICTÍCIO 02"
+      },
+      "driver": {
+        "member_id": "D03",
+        "name": "MILITAR FICTÍCIO 03"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-08",
+      "auxiliary": {
+        "member_id": "A02",
+        "name": "MILITAR FICTÍCIO 16"
+      },
+      "driver": {
+        "member_id": "D07",
+        "name": "MILITAR FICTÍCIO 07"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-09",
+      "auxiliary": {
+        "member_id": "A01",
+        "name": "MILITAR FICTÍCIO 15"
+      },
+      "driver": {
+        "member_id": "D05",
+        "name": "MILITAR FICTÍCIO 05"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-10",
+      "auxiliary": {
+        "member_id": "D01",
+        "name": "MILITAR FICTÍCIO 01"
+      },
+      "driver": {
+        "member_id": "D10",
+        "name": "MILITAR FICTÍCIO 10"
+      },
+      "officer_of_day": null
+    }
+  ],
+  "per_member_service_counts": {
+    "D01": 3,
+    "D02": 1,
+    "D03": 1,
+    "D04": 1,
+    "D05": 1,
+    "D06": 1,
+    "D07": 1,
+    "D08": 1,
+    "D09": 1,
+    "D10": 1,
+    "D11": 1,
+    "D12": 1,
+    "D13": 1,
+    "D14": 1,
+    "A01": 3,
+    "A02": 1,
+    "D15": 0
+  }
+}

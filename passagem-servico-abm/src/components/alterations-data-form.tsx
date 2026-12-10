@@ -1,17 +1,22 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   isValidDateInput,
   isValidTimeInput,
 } from "@/lib/passage/validation";
+import {
+  noChangeText,
+  occurrenceCategories,
+} from "@/lib/passage/constants";
+export { noChangeText, occurrenceCategories } from "@/lib/passage/constants";
 
 export type Occurrence = {
   id: number;
   isNoChange: boolean;
 } & OccurrenceDraft;
 
-type OccurrenceDraft = {
+export type OccurrenceDraft = {
   category: string;
   date: string;
   time: string;
@@ -27,24 +32,22 @@ export type AlterationsData = {
   actionsBySector: ActionsBySector;
 };
 
+export type AlterationsDraftData = {
+  occurrences: Occurrence[];
+  current: OccurrenceDraft;
+  actionsBySector: ActionsBySector;
+  nextId: number;
+};
+
 type AlterationsDataFormProps = {
   onBack: () => void;
   onContinue: (data: AlterationsData) => void;
   onEdit: () => void;
+  initialValue: AlterationsDraftData;
+  onDraftChange: (data: AlterationsDraftData) => void;
 };
 
 const sectors: Sector[] = ["Frota", "Patrimônio", "Pessoal"];
-
-export const occurrenceCategories = [
-  "Viaturas",
-  "Patrimônio",
-  "Pessoal",
-  "Instalações",
-  "Instruções e atividades",
-  "Outros",
-] as const;
-
-export const noChangeText = "O serviço transcorreu sem alterações";
 
 const inputClassName =
   "mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-[#b82029] focus:ring-4 focus:ring-[#b82029]/10";
@@ -56,23 +59,45 @@ const emptyDraft: OccurrenceDraft = {
   description: "",
 };
 
+export function createInitialAlterationsData(): AlterationsDraftData {
+  return {
+    occurrences: [],
+    current: { ...emptyDraft },
+    actionsBySector: {
+      Frota: "",
+      Patrimônio: "",
+      Pessoal: "",
+    },
+    nextId: 1,
+  };
+}
+
 export default function AlterationsDataForm({
   onBack,
   onContinue,
   onEdit,
+  initialValue,
+  onDraftChange,
 }: AlterationsDataFormProps) {
-  const nextId = useRef(1);
-  const [draft, setDraft] = useState<OccurrenceDraft>(emptyDraft);
-  const [occurrences, setOccurrences] = useState<Occurrence[]>([]);
+  const nextId = useRef(initialValue.nextId);
+  const [draft, setDraft] = useState<OccurrenceDraft>(initialValue.current);
+  const [occurrences, setOccurrences] = useState<Occurrence[]>(
+    initialValue.occurrences,
+  );
   const [actionsBySector, setActionsBySector] = useState<
     ActionsBySector
-  >({
-    Frota: "",
-    Patrimônio: "",
-    Pessoal: "",
-  });
+  >(initialValue.actionsBySector);
   const [errors, setErrors] = useState<OccurrenceErrors>({});
   const [entryError, setEntryError] = useState("");
+
+  useEffect(() => {
+    onDraftChange({
+      occurrences,
+      current: draft,
+      actionsBySector,
+      nextId: nextId.current,
+    });
+  }, [actionsBySector, draft, occurrences, onDraftChange]);
   const noChangeConfirmed = occurrences.some(
     (occurrence) => occurrence.isNoChange,
   );
@@ -166,8 +191,8 @@ export default function AlterationsDataForm({
     <div className="space-y-5">
       <div className="rounded-2xl border border-blue-100 bg-blue-50/70 px-4 py-3 text-sm leading-6 text-blue-950">
         Registre as ocorrências relevantes do serviço. Data e horário são
-        opcionais quando não se aplicarem. Esta etapa ainda não salva os dados
-        fora desta página.
+        opcionais quando não se aplicarem. Use “Salvar rascunho” para
+        persistir as ocorrências e providências; isso não finaliza a passagem.
       </div>
 
       <section
@@ -452,8 +477,8 @@ export default function AlterationsDataForm({
       ) : null}
 
       <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">
-        A conferência revisa os dados desta passagem, mas ainda não finaliza nem
-        salva o registro.
+        A conferência revisa os dados, mas não finaliza oficialmente o serviço.
+        Use “Salvar rascunho” acima para persistir o preenchimento.
       </div>
 
       <div className="flex flex-col-reverse justify-between gap-3 border-t border-slate-200 pt-5 sm:flex-row">

@@ -24,14 +24,34 @@ def main() -> int:
         "--time-limit",
         type=float,
         default=30.0,
-        help="Limite de busca em segundos (padrão: 30).",
+        help="Limite do modo certificado em segundos (padrão: 30).",
+    )
+    parser.add_argument(
+        "--mode",
+        choices=("certified", "operational_provisional"),
+        default="certified",
+        help="Modo da geração (padrão: certified).",
+    )
+    parser.add_argument(
+        "--operational-time-limit",
+        type=float,
+        default=10.0,
+        help=(
+            "Orçamento adicional do modo operacional provisório em segundos "
+            "(padrão: 10)."
+        ),
     )
     args = parser.parse_args()
 
     try:
         payload = json.loads(args.input.read_text(encoding="utf-8"))
         request = load_request(payload)
-        result = generate_schedule(request, max_time_seconds=args.time_limit)
+        result = generate_schedule(
+            request,
+            max_time_seconds=args.time_limit,
+            mode=args.mode,
+            operational_time_seconds=args.operational_time_limit,
+        )
         serialized = json.dumps(
             result_to_dict(result),
             ensure_ascii=False,

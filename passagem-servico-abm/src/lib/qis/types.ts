@@ -1,3 +1,5 @@
+import type { PersonnelCategory } from "@/lib/personnel/ranks";
+
 export const weekdays = [
   "Segunda-feira",
   "Terça-feira",
@@ -28,6 +30,10 @@ export type QisContent = {
   periodStart: string;
   periodEnd: string;
   responsible: string;
+  responsibleId?: string | null;
+  responsibleFullName?: string | null;
+  responsibleRank?: string | null;
+  responsibleCategory?: PersonnelCategory | null;
   rows: QisScheduleRow[];
 };
 

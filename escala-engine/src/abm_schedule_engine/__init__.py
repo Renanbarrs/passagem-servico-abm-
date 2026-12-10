@@ -1,5 +1,6 @@
-from .models import GenerationRequest, GenerationResult, load_request
+from .models import GenerationRequest, GenerationResult
 from .solver import generate_schedule
+from .validation import load_request
 
 __all__ = [
     "GenerationRequest",

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import PassageWizard from "@/components/passage-wizard";
 import PortalShell from "@/components/portal/portal-shell";
 
@@ -11,27 +12,39 @@ export default function NewPassagePage() {
               Passagem de Serviço
             </p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#17233a] sm:text-3xl">
-              Nova passagem de serviço
+              Passagem de Serviço
             </h1>
             <p className="mt-1 text-sm text-slate-600">
-              Preencha durante o expediente e confira cada etapa.
+              Crie uma passagem ou continue um rascunho salvo.
             </p>
           </div>
           <span className="rounded-full bg-amber-100 px-3 py-1.5 text-xs font-semibold text-amber-900">
-            Rascunho temporário
+            Rascunho local
           </span>
         </div>
 
         <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-950 sm:text-sm">
-          As sugestões de participantes são fictícias. O formulário não
-          persiste dados e será limpo ao recarregar a página.
+          Use “Salvar rascunho” para persistir os dados no PostgreSQL local.
+          Trabalhe somente com informações fictícias; fotos de comprovantes
+          não são armazenadas e a finalização oficial ainda não está disponível.
         </div>
 
-        <PassageWizard />
+        <Suspense
+          fallback={
+            <p
+              className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600"
+              role="status"
+            >
+              Carregando o formulário da Passagem...
+            </p>
+          }
+        >
+          <PassageWizard />
+        </Suspense>
 
         <p className="mt-4 px-1 text-center text-xs leading-5 text-slate-500">
-          A conferência é demonstrativa. A passagem não é finalizada nem salva
-          nesta versão.
+          A conferência é demonstrativa e não finaliza oficialmente o serviço.
+          O salvamento disponível nesta etapa cria somente um rascunho local.
         </p>
       </div>
     </PortalShell>

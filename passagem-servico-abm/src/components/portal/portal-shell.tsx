@@ -3,15 +3,47 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { authClient } from "@/lib/auth-client";
+import {
+  hasPortalPermission,
+  portalPermissions,
+  portalRoleLabel,
+} from "@/lib/auth/permissions";
 
 const passageLinks = [
-  { label: "Nova passagem", href: "/nova-passagem", available: true },
-  { label: "Histórico", href: "/historico", available: false },
-  { label: "Viaturas", href: "/viaturas", available: false },
-  { label: "Abastecimentos", href: "/abastecimentos", available: false },
-  { label: "Alterações", href: "/alteracoes", available: false },
-  { label: "Administração", href: "/administracao", available: false },
+  {
+    label: "Nova passagem",
+    href: "/nova-passagem",
+    available: true,
+    badge: "Rascunho local",
+  },
+  {
+    label: "Histórico",
+    href: "/historico",
+    available: true,
+    badge: "Rascunhos",
+  },
+  { label: "Viaturas", href: "/viaturas", available: false, badge: "Em breve" },
+  {
+    label: "Abastecimentos",
+    href: "/abastecimentos",
+    available: false,
+    badge: "Em breve",
+  },
+  {
+    label: "Alterações",
+    href: "/alteracoes",
+    available: false,
+    badge: "Em breve",
+  },
+  {
+    label: "Administração",
+    href: "/administracao",
+    available: false,
+    badge: "Em breve",
+  },
 ];
 
 const standaloneModules = [
@@ -23,15 +55,26 @@ const standaloneModules = [
 function NavigationContent({
   pathname,
   onNavigate,
+  role,
 }: {
   pathname: string;
   onNavigate: () => void;
+  role: unknown;
 }) {
   const [passageExpanded, setPassageExpanded] = useState(
-    pathname.startsWith("/nova-passagem"),
+    pathname.startsWith("/nova-passagem") || pathname === "/historico",
   );
   const isHome = pathname === "/";
-  const isPassageActive = pathname.startsWith("/nova-passagem");
+  const isPassageActive =
+    pathname.startsWith("/nova-passagem") || pathname === "/historico";
+  const administrativeModules = [
+    hasPortalPermission(role, portalPermissions.personnel.manage)
+      ? { label: "Militares", href: "/administracao/militares" }
+      : null,
+    hasPortalPermission(role, portalPermissions.accounts.manage)
+      ? { label: "Contas de acesso", href: "/administracao/contas" }
+      : null,
+  ].filter((module) => module !== null);
 
   return (
     <>
@@ -158,7 +201,7 @@ function NavigationContent({
                         >
                           {item.label}
                           <span className="rounded-full bg-emerald-400/10 px-2 py-0.5 text-[9px] font-semibold text-emerald-300">
-                            Disponível
+                            {item.badge}
                           </span>
                         </Link>
                       ) : (
@@ -168,7 +211,7 @@ function NavigationContent({
                           title="Módulo ainda não implementado"
                         >
                           {item.label}
-                          <span className="text-[9px]">Em breve</span>
+                          <span className="text-[9px]">{item.badge}</span>
                         </span>
                       )}
                     </li>
@@ -178,6 +221,38 @@ function NavigationContent({
             ) : null}
           </li>
         </ul>
+        {administrativeModules.length > 0 ? (
+          <>
+            <p className="mt-7 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">
+              Administração
+            </p>
+            <ul className="mt-2 space-y-1">
+              {administrativeModules.map((module) => {
+                const isCurrent = pathname === module.href;
+                return (
+                  <li key={module.href}>
+                    <Link
+                      aria-current={isCurrent ? "page" : undefined}
+                      className={`flex min-h-11 items-center gap-3 rounded-xl border-l-2 px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300 ${
+                        isCurrent
+                          ? "border-blue-400 bg-[#2a4269] text-white"
+                          : "border-transparent text-slate-300 hover:bg-white/5 hover:text-white"
+                      }`}
+                      href={module.href}
+                      onClick={onNavigate}
+                    >
+                      <span aria-hidden="true">·</span>
+                      <span className="min-w-0 flex-1">{module.label}</span>
+                      <span className="rounded-full bg-amber-400/10 px-2 py-1 text-[9px] font-semibold text-amber-200">
+                        Local
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        ) : null}
       </nav>
 
       <div className="border-t border-white/10 p-4">
@@ -194,7 +269,22 @@ function NavigationContent({
 
 export default function PortalShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
+  const { data: session, isPending: sessionPending } = authClient.useSession();
+  const role = session?.user.role;
+
+  async function signOut() {
+    setLogoutError("");
+    const result = await authClient.signOut();
+    if (result.error) {
+      setLogoutError("Não foi possível encerrar a sessão. Tente novamente.");
+      return;
+    }
+    router.replace("/login");
+    router.refresh();
+  }
 
   const pageTitle =
     pathname === "/"
@@ -203,7 +293,11 @@ export default function PortalShell({ children }: { children: React.ReactNode })
         ? "Nova passagem"
         : pathname.startsWith("/qis")
           ? "QIS"
-        : "Portal ABM";
+            : pathname.startsWith("/administracao/militares")
+              ? "Cadastro de militares"
+              : pathname.startsWith("/administracao/contas")
+                ? "Contas de acesso"
+          : "Portal ABM";
 
   function closeMobileMenu() {
     setMobileMenuOpen(false);
@@ -226,7 +320,11 @@ export default function PortalShell({ children }: { children: React.ReactNode })
         }`}
         id="portal-navigation"
       >
-        <NavigationContent pathname={pathname} onNavigate={closeMobileMenu} />
+        <NavigationContent
+          pathname={pathname}
+          onNavigate={closeMobileMenu}
+          role={role}
+        />
       </aside>
 
       <div className="min-w-0 flex-1">
@@ -252,10 +350,37 @@ export default function PortalShell({ children }: { children: React.ReactNode })
                 </p>
               </div>
             </div>
-            <span className="shrink-0 rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-[10px] font-semibold text-blue-800 sm:text-[11px]">
-              Protótipo em desenvolvimento
-            </span>
+            <div className="flex min-w-0 items-center gap-2">
+              {sessionPending ? (
+                <span className="hidden text-xs text-slate-500 sm:block">
+                  Validando conta...
+                </span>
+              ) : session ? (
+                <div className="min-w-0 text-right">
+                  <p className="truncate text-xs font-semibold text-[#17233a]">
+                    {session.user.name}
+                  </p>
+                  <p className="hidden truncate text-[10px] text-slate-500 sm:block">
+                    {session.user.email} · {portalRoleLabel(role)}
+                  </p>
+                </div>
+              ) : null}
+              {session ? (
+                <button
+                  className="min-h-9 shrink-0 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:opacity-50"
+                  onClick={() => void signOut()}
+                  type="button"
+                >
+                  Sair
+                </button>
+              ) : null}
+            </div>
           </div>
+          {logoutError ? (
+            <p className="px-4 pb-2 text-right text-xs text-red-700" role="alert">
+              {logoutError}
+            </p>
+          ) : null}
         </header>
         <main className="min-w-0">{children}</main>
       </div>

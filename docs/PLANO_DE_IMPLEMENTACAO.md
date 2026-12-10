@@ -1,14 +1,9 @@
 # Plano de implementação --- Portal ABM
 
-O objetivo é avançar por etapas pequenas, verificáveis e didáticas. Não
-construir todo o sistema em uma única alteração.
-
-# Plano de implementação --- Portal ABM
-
 O desenvolvimento será feito em etapas pequenas, verificáveis e
-didáticas. O protótipo v0.8 orienta a estrutura visual do portal; o v0.6
-continua como referência funcional da Passagem de Serviço. Nenhum
-protótipo deve ser tratado como sistema de produção.
+didáticas. Documentos históricos citam os protótipos HTML v0.8 (visual) e
+v0.6 (funcional da Passagem), mas os arquivos não estão presentes neste
+checkout. Nenhum protótipo deve ser tratado como sistema de produção.
 
 ## Etapa 0 --- Scaffold e entendimento
 
@@ -58,27 +53,43 @@ passam.
 
 ## Etapa 3 --- Escalas de Serviço
 
--   **Demonstração local atual:** calendário mensal, consulta por data e
-    cadastro, edição e remoção manual de designações fictícias; os dados
-    ficam no navegador e a alternância de perfil não oferece segurança.
+-   **Interface atual:** calendário mensal e designações manuais fictícias
+    no `localStorage`; a data inicial da Passagem recebe sugestão editável.
+    Isso continua separado das escalas geradas.
 -   A data inicial da Nova Passagem consulta a designação local e aplica
     sugestões editáveis. Alterações na escala não reescrevem dados que já
     foram copiados para o formulário da passagem.
--   **Motor independente em desenvolvimento:** `escala-engine/` usa
-    Python + OR-Tools CP-SAT, contrato JSON e testes fictícios para gerar
-    uma prévia global de Auxiliar e Condutor. O Oficial de Dia permanece
-    manual. Não há API, integração com Next.js, persistência nem
-    preenchimento automático do calendário.
--   O escopo matemático inicial implementa `J = 100 * J_total + 35 *
-    (J_auxiliar + J_condutor)`, com expectativa total literal `2/N`,
-    expectativas por função `1/N_função` e descanso de três dias
-    completos entre serviços. Concentração, preferência por intervalos
-    maiores e bônus de retorno foram adiados por ainda não terem
-    formulação matemática aprovada.
--   Próximos passos após validar o motor: resolver os critérios
-    secundários pendentes; depois decidir backend, fonte de dados
-    compartilhada, autorização e persistência antes de integrar geração,
-    revisão/ajuste administrativo e confirmação ao calendário.
+-   **Integração experimental atual:** o Portal consulta participantes
+    fictícios do cadastro central, chama o motor Python local por um worker
+    fixo e valida o resultado antes de mostrá-lo. O Oficial de Dia permanece
+    manual. Tarefas em andamento ficam em memória; resultados só são
+    persistidos como rascunhos experimentais por ação explícita.
+-   Revisão e decisões experimentais de Escalas usam Better Auth e
+    PostgreSQL local. Isso não publica designações, não atualiza K/B oficial
+    e não representa obrigação real de serviço.
+-   `escala-engine/` continua sendo um pacote Python + OR-Tools CP-SAT com
+    contrato JSON e matemática própria. Em Python 3.14.10, a suíte inicial
+    documentada passou e o exemplo fictício de dez dias retornou `OPTIMAL`
+    nas três prioridades; consulte o README do motor para a validação mais
+    recente. Não alterar a matemática durante tarefas dos módulos do Portal.
+    Python 3.15 não é compatível com os wheels Windows do OR-Tools
+    consultados; a instalação local deve usar ambiente virtual com Python
+    >=3.10 e <3.15. A revisão técnica inicial adicionou proteção testada
+    para limites numéricos do CP-SAT, alinhou a validação com os schemas
+    e rejeita vagas/pessoas duplicadas no histórico completo. A
+    distribuição semanal e a preferência por intervalos de 8 dias foram
+    aprovadas como prioridades lexicográficas após a justiça global. A
+    suíte e o exemplo JSON passaram; ainda definir origem confiável para
+    garantir completude histórica e o bônus de retorno.
+-   O solver implementa justiça global `J = 100 * J_total + 35 *
+    (J_auxiliar + J_condutor)`, expectativa total literal `2/N`,
+    expectativas por função `1/N_função`, distribuição semanal e
+    preferência por oito dias entre datas, mantendo três dias completos
+    como descanso mínimo obrigatório. O bônus de retorno após
+    indisponibilidade permanece pendente de definição.
+-   Os critérios matemáticos e as integrações existentes não autorizam
+    publicação. Mantenha Escalas em desenvolvimento paralelo e não deixe o
+    motor substituir o avanço dos demais módulos.
 
 ## Etapa 4 --- Avisos e Determinações
 
@@ -89,7 +100,8 @@ passam.
     armazenamento privado e autorização ainda são requisitos futuros.
 -   Qualquer usuário pode publicar qualquer um dos dois tipos, conforme
     regra aprovada. A demonstração local não oferece autenticação ou
-    controle de acesso real.
+    autorização institucional; o Portal tem apenas login e perfis
+    provisórios de desenvolvimento.
 -   Definir política de retenção e consulta de conteúdo expirado antes da
     persistência definitiva.
 
@@ -98,36 +110,40 @@ passam.
 -   **Demonstração local atual:** a etapa Alterações aceita ocorrências
     com as categorias padrão e a confirmação exclusiva de `Sem
     alteração`, além de campos opcionais de providências para Frota,
-    Patrimônio e Pessoal; os registros existem somente enquanto a página
-    está aberta. A conferência exibe o resumo temporário das etapas,
-    destaca pendências, permite voltar à edição e oferece confirmação
-    explícita para concluir a demonstração, sem persistir os dados.
--   Próximo: decidir e implementar persistência e finalização real após
-    definir autorização, auditoria, backup e recuperação.
+    Patrimônio e Pessoal. A conferência exibe o resumo e destaca pendências;
+    a conclusão demonstrativa não finaliza oficialmente o serviço.
+-   **Persistência de rascunhos (Etapa 16):** o formulário completo pode
+    salvar estado parcial no PostgreSQL local, listar, reabrir e continuar
+    um rascunho. A gravação conserva UUIDs e snapshots do cadastro central
+    e usa controle de versão/idempotência. Isso não finaliza nem publica a
+    passagem.
+-   Próximo: criar histórico pesquisável dos rascunhos autorizados e
+    especificar com o usuário as regras da futura finalização oficial,
+    correção administrativa, auditoria e recuperação.
 -   Manter a seção MOP independente e provisória, sem inventar sua
     finalidade.
 -   Preservar as regras de viaturas, abastecimentos, decimais,
     `Sem alteração`, validação e edição do rascunho.
--   Manter dados temporários durante a demonstração, sem declarar
-    salvamento definitivo.
+-   Não converter automaticamente dados demonstrativos de localStorage
+    nem armazenar arquivos de comprovantes.
 
 ## Etapa 6 --- Decidir e testar persistência
 
--   **Preparação inicial:** criada a migração PostgreSQL
-    `passagem-servico-abm/database/migrations/0001_service_passages.sql`
-    para o esquema inicial da Passagem. Ainda não foi aplicada e não há
-    conexão com provedor.
--   Antes do salvamento definitivo, comparar opções PostgreSQL gratuitas
-    para desenvolvimento e decidir com o usuário; hospedagem de produção
-    permanece decisão futura com a instituição.
--   Definir modelo, migrações versionadas, autenticação, autorização,
-    armazenamento privado de anexos, backups e recuperação.
--   Testar integração incremental com dados fictícios; validar
-    operações simples e relações antes de habilitar o salvamento real
-    das passagens.
+-   **Concluída para rascunhos locais na Etapa 16:** as migrações 0001–0008
+    estão aplicadas no PostgreSQL local. A migração aditiva 0008 separa
+    `service_passage_drafts` dos registros completos de `service_passages`.
+-   Testes em schema PostgreSQL isolado cobrem criação, recuperação,
+    atualização, permissões, vínculos UUID, idempotência e conflitos de
+    versão/concorrência. O navegador validou reabertura e gravação de uma
+    nova versão com dados fictícios.
+-   Permanecem pendentes a finalização oficial, armazenamento privado de
+    comprovantes, histórico/relatórios institucionais, auditoria de correção,
+    backup/restauração e autorização institucional. Não configurar provedor
+    externo sem decisão do usuário.
 
-**Pronto quando:** o ambiente de desenvolvimento conseguir salvar e
-recuperar dados fictícios com permissões e integridade testadas.
+**Pronto para esta etapa:** um rascunho fictício pode ser salvo,
+recuperado e atualizado no PostgreSQL local com autorização no servidor;
+isso não equivale a uma passagem oficial.
 
 ## Etapa 7 --- Histórico, relatórios e auditoria
 
@@ -149,11 +165,3 @@ Para cada tarefa: explicar objetivo e impacto, indicar arquivos,
 implementar somente o escopo combinado, executar os testes pertinentes e
 explicar como verificar o resultado. Não instalar dependências nem
 configurar serviços externos sem necessidade explicada e aprovação.
-
-## Método de trabalho recomendado
-
-Para cada tarefa: 1. Explicar o que será feito e por quê. 2. Listar os
-arquivos que serão criados/alterados. 3. Implementar somente o escopo
-combinado. 4. Executar os testes adequados. 5. Explicar o resultado e
-como o usuário pode verificar. 6. Registrar decisões importantes na
-documentação.

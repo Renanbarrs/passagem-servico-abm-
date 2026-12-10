@@ -1,4 +1,5 @@
 import type { DutyRoster } from "@/lib/duty-rosters/types";
+import { validateDutyRosterParticipants } from "@/lib/duty-rosters/rules";
 
 const storageKey = "portal-abm:duty-rosters:v1";
 
@@ -21,6 +22,8 @@ export class LocalStorageDutyRosterRepository
   }
 
   async save(roster: DutyRoster) {
+    const participantError = validateDutyRosterParticipants(roster);
+    if (participantError) throw new Error(participantError);
     const rosters = await this.readAll();
     const nextRosters = rosters.filter((item) => item.date !== roster.date);
     nextRosters.push(roster);
@@ -83,10 +86,35 @@ function isDutyRoster(value: unknown): value is DutyRoster {
     typeof value.date === "string" &&
     isDate(value.date) &&
     typeof value.officerName === "string" &&
+    (value.officerId === undefined || value.officerId === null || typeof value.officerId === "string") &&
+    isOptionalString(value.officerFullName) &&
+    isOptionalString(value.officerRank) &&
+    isOptionalCategory(value.officerCategory) &&
     typeof value.auxiliaryName === "string" &&
+    (value.auxiliaryId === undefined || value.auxiliaryId === null || typeof value.auxiliaryId === "string") &&
+    isOptionalString(value.auxiliaryFullName) &&
+    isOptionalString(value.auxiliaryRank) &&
+    isOptionalCategory(value.auxiliaryCategory) &&
     typeof value.driverName === "string" &&
+    (value.driverId === undefined || value.driverId === null || typeof value.driverId === "string") &&
+    isOptionalString(value.driverFullName) &&
+    isOptionalString(value.driverRank) &&
+    isOptionalCategory(value.driverCategory) &&
     typeof value.notes === "string" &&
     typeof value.updatedAt === "string"
+  );
+}
+
+function isOptionalString(value: unknown): boolean {
+  return value === undefined || value === null || typeof value === "string";
+}
+
+function isOptionalCategory(value: unknown): boolean {
+  return (
+    value === undefined ||
+    value === null ||
+    value === "officer" ||
+    value === "enlisted"
   );
 }
 

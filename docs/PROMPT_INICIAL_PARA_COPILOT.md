@@ -1,5 +1,10 @@
 # Prompt para iniciar uma tarefa com o Copilot
 
+> Este prompt é um registro histórico do início do projeto; seu contexto
+> técnico pode estar desatualizado. Para retomar o trabalho, siga
+> [`.github/copilot-instructions.md`](../.github/copilot-instructions.md)
+> e [`ESTADO_ATUAL_E_CONTINUIDADE.md`](./ESTADO_ATUAL_E_CONTINUIDADE.md).
+
 Leia `README.md`, `.github/copilot-instructions.md` e os documentos em
 `docs/` antes de propor alterações relevantes.
 

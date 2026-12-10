@@ -214,6 +214,10 @@ function migratePreviousSchedules(raw: string): QisSchedule[] {
             periodStart: migratedContent.periodStart,
             periodEnd: migratedContent.periodEnd,
             responsible: migratedContent.responsible,
+            responsibleId: migratedContent.responsibleId,
+            responsibleFullName: migratedContent.responsibleFullName,
+            responsibleRank: migratedContent.responsibleRank,
+            responsibleCategory: migratedContent.responsibleCategory,
           }
         : migratedContent,
       publishedVersions,
@@ -286,6 +290,10 @@ function migratePreviousContent(
     periodStart: content.periodStart,
     periodEnd: content.periodEnd,
     responsible: content.responsible,
+    responsibleId: content.responsibleId,
+    responsibleFullName: content.responsibleFullName,
+    responsibleRank: content.responsibleRank,
+    responsibleCategory: content.responsibleCategory,
     rows,
   };
 }
@@ -341,8 +349,25 @@ function isContent(value: unknown): value is QisContent {
     isString(value.periodStart) &&
     isString(value.periodEnd) &&
     isString(value.responsible) &&
+    isOptionalString(value.responsibleId) &&
+    isOptionalString(value.responsibleFullName) &&
+    isOptionalString(value.responsibleRank) &&
+    isOptionalCategory(value.responsibleCategory) &&
     Array.isArray(value.rows) &&
     value.rows.every(isScheduleRow)
+  );
+}
+
+function isOptionalString(value: unknown): boolean {
+  return value === undefined || value === null || typeof value === "string";
+}
+
+function isOptionalCategory(value: unknown): boolean {
+  return (
+    value === undefined ||
+    value === null ||
+    value === "officer" ||
+    value === "enlisted"
   );
 }
 

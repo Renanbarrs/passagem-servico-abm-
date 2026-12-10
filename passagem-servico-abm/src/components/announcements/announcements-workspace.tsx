@@ -2,10 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import ParticipantSearch from "@/components/participant-search";
-import {
-  isRegisteredMilitaryName,
-  militaryOptions,
-} from "@/data/participant-options";
+import { usePersonnelOptions } from "@/lib/personnel/use-personnel-options";
 import {
   announcementCategories,
   type Announcement,
@@ -20,6 +17,10 @@ type AnnouncementDraft = {
   title: string;
   body: string;
   author: string;
+  authorId: string | null;
+  authorFullName: string | null;
+  authorRank: string | null;
+  authorCategory: Announcement["authorCategory"];
   expiresAt: string;
   attachmentName: string;
 };
@@ -37,6 +38,10 @@ const emptyDraft: AnnouncementDraft = {
   title: "",
   body: "",
   author: "",
+  authorId: null,
+  authorFullName: null,
+  authorRank: null,
+  authorCategory: null,
   expiresAt: "",
   attachmentName: "",
 };
@@ -53,6 +58,18 @@ export default function AnnouncementsWorkspace() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
+  const [currentDate, setCurrentDate] = useState("");
+  const personnelOptions = usePersonnelOptions({
+    date: currentDate,
+  });
+
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => setCurrentDate(formatDateInput(new Date())),
+      0,
+    );
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -126,6 +143,10 @@ export default function AnnouncementsWorkspace() {
       title: announcement.title,
       body: announcement.body,
       author: announcement.author,
+      authorId: announcement.authorId ?? null,
+      authorFullName: announcement.authorFullName ?? null,
+      authorRank: announcement.authorRank ?? null,
+      authorCategory: announcement.authorCategory ?? null,
       expiresAt: announcement.expiresAt,
       attachmentName: announcement.attachmentName,
     });
@@ -148,6 +169,22 @@ export default function AnnouncementsWorkspace() {
     const nextErrors = validateDraft(draft);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
+    if (personnelOptions.loading || personnelOptions.error) {
+      setError(
+        "Não foi possível validar o responsável no cadastro central. Verifique a conexão com o banco.",
+      );
+      return;
+    }
+    if (
+      !personnelOptions.options.some(({ id }) => id === draft.authorId)
+    ) {
+      setErrors({
+        ...nextErrors,
+        author:
+          "O responsável não está ativo no cadastro atual. Selecione novamente.",
+      });
+      return;
+    }
 
     const existingAnnouncement = announcements.find(
       (announcement) => announcement.id === editingId,
@@ -159,6 +196,10 @@ export default function AnnouncementsWorkspace() {
       title: draft.title.trim(),
       body: draft.body.trim(),
       author: draft.author.trim(),
+      authorId: draft.authorId,
+      authorFullName: draft.authorFullName,
+      authorRank: draft.authorRank,
+      authorCategory: draft.authorCategory,
       publishedAt: existingAnnouncement?.publishedAt ?? new Date().toISOString(),
       expiresAt: draft.expiresAt,
       pinned: existingAnnouncement?.pinned ?? false,
@@ -330,6 +371,7 @@ export default function AnnouncementsWorkspace() {
           draft={draft}
           editing={editingId !== null}
           errors={errors}
+          personnelOptions={personnelOptions}
           onAttachment={handleAttachment}
           onCancel={closeForm}
           onChange={setDraft}
@@ -373,6 +415,7 @@ function AnnouncementForm({
   onCancel,
   onChange,
   onSubmit,
+  personnelOptions,
   saving,
 }: {
   draft: AnnouncementDraft;
@@ -382,6 +425,7 @@ function AnnouncementForm({
   onCancel: () => void;
   onChange: (draft: AnnouncementDraft) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  personnelOptions: ReturnType<typeof usePersonnelOptions>;
   saving: boolean;
 }) {
   return (
@@ -488,11 +532,34 @@ function AnnouncementForm({
               hint="Busque e selecione o militar da ABM responsável pela publicação."
               id="announcement-author"
               label="Responsável pela publicação"
-              onChange={(author) => onChange({ ...draft, author })}
-              options={militaryOptions}
+              onChange={(author, authorId, selected) =>
+                onChange({
+                  ...draft,
+                  author,
+                  authorId,
+                  authorFullName: selected?.fullName ?? null,
+                  authorRank: selected?.rank ?? null,
+                  authorCategory: selected?.category ?? null,
+                })
+              }
+              options={personnelOptions.options}
+              selectedId={draft.authorId}
               selectionRequired
               value={draft.author}
             />
+            {personnelOptions.error ? (
+              <p className="mt-2 text-xs font-medium text-red-700" role="alert">
+                Não foi possível consultar os militares no banco. Nenhuma lista fictícia será usada.
+              </p>
+            ) : personnelOptions.loading ? (
+              <p className="mt-2 text-xs text-slate-600" role="status">
+                Consultando o cadastro central...
+              </p>
+            ) : personnelOptions.options.length === 0 ? (
+              <p className="mt-2 text-xs text-amber-900" role="status">
+                Nenhum militar ativo disponível no cadastro.
+              </p>
+            ) : null}
           </div>
           <label className="block text-xs font-semibold text-slate-700">
             Validade (opcional)
@@ -724,7 +791,7 @@ function Message({
 
 function validateDraft(draft: AnnouncementDraft): DraftErrors {
   const errors: DraftErrors = {};
-  if (!isRegisteredMilitaryName(draft.author)) {
+  if (!draft.author.trim() || !draft.authorId) {
     errors.author = "Selecione um militar cadastrado na lista.";
   }
   if (!draft.title.trim()) errors.title = "Informe um título.";

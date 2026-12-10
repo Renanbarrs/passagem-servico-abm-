@@ -1,0 +1,235 @@
+{
+  "fixture_sha256": "38c0b3ac67c4576023a42e5af1f7f029874c7fb2cfdedec9e19d9fc980956af3",
+  "diagnostic": "feasibility search for same certified J1 and J2 <= 12.328865, without an infeasible warm-start hint",
+  "cutoff_j2_scaled_integer": 12328865,
+  "budget_seconds": 120,
+  "status": "FEASIBLE",
+  "last_certified_phase": 1,
+  "phase_statuses": {
+    "total_accumulated": "OPTIMAL",
+    "functions_accumulated": "UNKNOWN",
+    "total_weekly": "NOT_RUN",
+    "functions_weekly": "NOT_RUN",
+    "spacing": "NOT_RUN"
+  },
+  "elapsed_wall_seconds": 120.03799279999657,
+  "objective": {
+    "total": {
+      "numerator": 2,
+      "denominator": 1
+    },
+    "functions": {
+      "numerator": 7458537,
+      "denominator": 500000
+    },
+    "weekly_total": {
+      "numerator": 7616867,
+      "denominator": 500000
+    },
+    "weekly_functions": {
+      "numerator": 2954761,
+      "denominator": 125000
+    },
+    "spacing_penalty": {
+      "numerator": 15,
+      "denominator": 1
+    },
+    "J1_total_accumulated": {
+      "numerator": 2,
+      "denominator": 1
+    },
+    "J2_functions_accumulated": {
+      "numerator": 7458537,
+      "denominator": 500000
+    },
+    "J3_total_weekly": {
+      "numerator": 7616867,
+      "denominator": 500000
+    },
+    "J4_functions_weekly": {
+      "numerator": 2954761,
+      "denominator": 125000
+    },
+    "P8": {
+      "numerator": 15,
+      "denominator": 1
+    }
+  },
+  "phase_results": {
+    "total_accumulated": {
+      "status": "OPTIMAL",
+      "wall_time_seconds": 0.0890075,
+      "model_build_seconds": 0.023344699999142904,
+      "remaining_budget_seconds": 119.99932860000263,
+      "model_variables": 444,
+      "model_constraints": 689,
+      "solution_hint_variables": 0,
+      "duty_variables": 0,
+      "justice_deviation_variables": 144,
+      "accumulated_deviation_domain_upper_sum": 152270272,
+      "accumulated_deviation_domain_upper_max": 4130454,
+      "weekly_deviation_domain_upper_sum": 480000000,
+      "weekly_deviation_domain_upper_max": 6000000,
+      "spacing_pair_variables": 0,
+      "objective_expression_terms": 16,
+      "branches": 724,
+      "conflicts": 0,
+      "best_objective_bound": 2000000.0,
+      "candidate_objective": 2000000,
+      "certified_optimum": 2000000,
+      "absolute_gap": 0.0,
+      "relative_gap": 0.0
+    },
+    "functions_accumulated": {
+      "status": "UNKNOWN",
+      "wall_time_seconds": 119.90369980000001,
+      "model_build_seconds": 0.0019345000036992133,
+      "remaining_budget_seconds": 119.90151550000155,
+      "model_variables": 444,
+      "model_constraints": 690,
+      "solution_hint_variables": 0,
+      "duty_variables": 0,
+      "justice_deviation_variables": 144,
+      "accumulated_deviation_domain_upper_sum": 152270272,
+      "accumulated_deviation_domain_upper_max": 4130454,
+      "weekly_deviation_domain_upper_sum": 480000000,
+      "weekly_deviation_domain_upper_max": 6000000,
+      "spacing_pair_variables": 0,
+      "objective_expression_terms": 32,
+      "branches": 483366,
+      "conflicts": 52104,
+      "best_objective_bound": null,
+      "candidate_objective": null,
+      "certified_optimum": null,
+      "absolute_gap": null,
+      "relative_gap": null
+    }
+  },
+  "operational_validation": {
+    "valid": true,
+    "violations": []
+  },
+  "objective_issues": [],
+  "assignments": [
+    {
+      "date": "2026-10-01",
+      "auxiliary": {
+        "member_id": "A01",
+        "name": "MILITAR FICTÍCIO 15"
+      },
+      "driver": {
+        "member_id": "D01",
+        "name": "MILITAR FICTÍCIO 01"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-02",
+      "auxiliary": {
+        "member_id": "D14",
+        "name": "MILITAR FICTÍCIO 14"
+      },
+      "driver": {
+        "member_id": "D11",
+        "name": "MILITAR FICTÍCIO 11"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-03",
+      "auxiliary": {
+        "member_id": "D03",
+        "name": "MILITAR FICTÍCIO 03"
+      },
+      "driver": {
+        "member_id": "D10",
+        "name": "MILITAR FICTÍCIO 10"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-04",
+      "auxiliary": {
+        "member_id": "A02",
+        "name": "MILITAR FICTÍCIO 16"
+      },
+      "driver": {
+        "member_id": "D04",
+        "name": "MILITAR FICTÍCIO 04"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-05",
+      "auxiliary": {
+        "member_id": "D13",
+        "name": "MILITAR FICTÍCIO 13"
+      },
+      "driver": {
+        "member_id": "D01",
+        "name": "MILITAR FICTÍCIO 01"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-06",
+      "auxiliary": {
+        "member_id": "A01",
+        "name": "MILITAR FICTÍCIO 15"
+      },
+      "driver": {
+        "member_id": "D12",
+        "name": "MILITAR FICTÍCIO 12"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-07",
+      "auxiliary": {
+        "member_id": "D02",
+        "name": "MILITAR FICTÍCIO 02"
+      },
+      "driver": {
+        "member_id": "D06",
+        "name": "MILITAR FICTÍCIO 06"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-08",
+      "auxiliary": {
+        "member_id": "D07",
+        "name": "MILITAR FICTÍCIO 07"
+      },
+      "driver": {
+        "member_id": "D09",
+        "name": "MILITAR FICTÍCIO 09"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-09",
+      "auxiliary": {
+        "member_id": "D01",
+        "name": "MILITAR FICTÍCIO 01"
+      },
+      "driver": {
+        "member_id": "D05",
+        "name": "MILITAR FICTÍCIO 05"
+      },
+      "officer_of_day": null
+    },
+    {
+      "date": "2026-10-10",
+      "auxiliary": {
+        "member_id": "A01",
+        "name": "MILITAR FICTÍCIO 15"
+      },
+      "driver": {
+        "member_id": "D08",
+        "name": "MILITAR FICTÍCIO 08"
+      },
+      "officer_of_day": null
+    }
+  ]
+}

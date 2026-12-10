@@ -5,23 +5,24 @@
 O Portal ABM deve reunir a Passagem de Serviço e os módulos internos de
 QIS, Escalas de Serviço e Avisos e Determinações.
 
-O protótipo HTML v0.8 é a referência visual e de organização atual do
-portal. O protótipo v0.6 continua como referência funcional da Passagem
-de Serviço. Esta especificação descreve o comportamento esperado; não
-significa que todas as funcionalidades existam no projeto Next.js.
+Documentos anteriores citam os protótipos HTML v0.8 (visual) e v0.6
+(funcional da Passagem), mas esses arquivos não estão presentes no checkout
+atual. Esta especificação descreve o comportamento esperado; não significa
+que todas as funcionalidades existam no projeto Next.js.
 
 A aplicação Next.js atualmente tem página inicial, shell de navegação,
-uma área de QIS com edição demonstrativa de rascunhos e Passagem de
-Serviço com Dados Gerais, Viaturas, Abastecimentos, Alterações e
-providências temporárias por setor. A conferência exibe um resumo,
-permite retornar às etapas e concluir somente uma demonstração local,
-sem persistir dados; a finalização oficial ainda não está implementada.
-A rota Escalas de Serviço tem calendário e
-designações demonstrativas, que também podem preencher sugestões na data
-inicial da passagem. O mural de Avisos e Determinações oferece
-publicações demonstrativas. QIS, Escalas e Avisos usam somente
-armazenamento local do navegador; não há banco, autenticação,
-autorização real, upload de arquivos ou PDFs integrados.
+QIS demonstrativo com dados locais e Passagem com cinco etapas e
+persistência explícita de rascunhos no PostgreSQL local. Rascunhos podem
+ser listados, reabertos e atualizados, mas a conferência e a conclusão
+demonstrativa não finalizam oficialmente o serviço. A aplicação também tem
+calendário e designações manuais locais de Escalas, integração experimental
+do motor com rascunhos, revisão e decisões simuladas persistidas no
+PostgreSQL, além do mural local de Avisos. Cadastro central de militares,
+Better Auth e permissões no servidor existem somente para desenvolvimento.
+Não há identidade institucional, publicação oficial, upload de comprovantes
+ou integração de PDFs assinados. QIS, Avisos e designações manuais continuam
+no armazenamento local; rascunhos da Passagem e Escalas não têm efeito
+institucional.
 
 ## 2. Perfis e participantes
 
@@ -52,8 +53,11 @@ responsabilidade/publicação podem consultar todos os militares. Nome
 selecionado deve ser copiado para o registro histórico. Oficial externo
 continua permitido somente no campo de Oficial de Dia, conforme regra
 específica. O seletor de perfis do protótipo é demonstrativo e não
-representa autenticação ou autorização reais. Não criar perfis
-adicionais de publicador, Auxiliar ou Condutor.
+representa autenticação ou autorização institucionais. O Portal usa
+perfis técnicos provisórios (`portal_admin`, `scale_manager`, `viewer`)
+somente em desenvolvimento; eles não substituem os dois perfis
+institucionais previstos. Não criar perfis adicionais de publicador,
+Auxiliar ou Condutor.
 
 ## 3. Navegação e início
 
@@ -140,28 +144,41 @@ adicionais de publicador, Auxiliar ou Condutor.
 -   Exibir calendário mensal compacto.
 -   Ao selecionar uma data, mostrar Oficial de Dia, Auxiliar de Dia,
     Condutor e observações.
--   Na interface atual, o administrador seleciona a data e cadastra,
-    altera ou limpa designações manualmente; o motor independente ainda
-    não está ligado a esta tela.
--   Um motor Python independente em `escala-engine/` está sendo
-    desenvolvido com OR-Tools CP-SAT e JSON para gerar prévias de
-    Auxiliar e Condutor usando somente dados fictícios. Ele não está
-    conectado à tela, ao calendário, a um backend nem a um banco.
+-   Na interface atual, designações manuais continuam em armazenamento
+    local. O gerador experimental chama o motor Python em
+    `escala-engine/` por um adaptador local, com candidatos fictícios
+    consultados no cadastro central.
+-   Resultados só são salvos como rascunhos por ação explícita. Revisão,
+    decisões experimentais e autoria autenticada são persistidas no
+    PostgreSQL local; aprovação/rejeição não publica escalas nem altera
+    qualidade matemática, designações oficiais ou K/B.
 -   O Oficial de Dia permanece manual, selecionado entre oficiais
     cadastrados no Portal; ele não faz parte do problema de otimização.
 -   A primeira fase formaliza a justiça total e por função conforme os
-    pesos definidos; concentração, intervalos preferenciais e bônus de
-    retorno permanecem pendentes de definição matemática. Venda e
+    pesos definidos. A distribuição semanal é uma segunda prioridade
+    lexicográfica: dentro de semanas civis de segunda a domingo, compara
+    a carga total e cada função com as oportunidades proporcionais à
+    elegibilidade/disponibilidade de cada dia. A justiça global continua
+    prioritária; a concentração semanal só desempata escalas com o mesmo
+    ótimo global. Somente as datas geradas entram nessa comparação;
+    expectativas históricas semanais não são recebidas pelo contrato.
+    Como terceira prioridade, prefere intervalos de oito dias entre datas
+    de serviço. Pares a 4–7 dias recebem penalidade `8 - diferença_em_dias`;
+    a regra dura de quatro dias não muda. A execução histórica (`actual`)
+    determina o intervalo com a próxima designação. O bônus de retorno
+    após indisponibilidade permanece pendente de definição matemática.
+    Venda e
     permuta separam crédito original da execução efetiva: o crédito de
     justiça não muda e o descanso considera quem serviu.
--   A integração futura exige backend autorizado, confirmação
-    administrativa, persistência e publicação explícita no calendário.
--   Na demonstração Next.js, a rota `/escalas` guarda designações
-    fictícias no `localStorage` deste navegador e oferece alternância de
-    perfil exclusivamente para testar as telas. Isso não é autenticação
-    ou autorização real.
--   Os campos de participantes da demonstração usam opções fictícias já
-    existentes e preservam seus nomes como snapshots textuais por data.
+-   Qualquer publicação futura no calendário oficial exige autorização,
+    confirmação e persistência institucional; o fluxo atual é local e
+    experimental.
+-   A rota `/escalas` guarda designações manuais no `localStorage`. As APIs
+    administrativas usam Better Auth e verificam permissões no servidor
+    somente no ambiente local de desenvolvimento.
+-   Os seletores novos consultam o cadastro central e guardam UUIDs e
+    snapshots; registros antigos sem UUID continuam legíveis sem
+    associação automática por comparação de nomes.
 -   Na passagem, buscar designações pela data inicial e preencher
     sugestões editáveis. Quando não houver escala, informar isso e
     manter os campos editáveis.
@@ -184,10 +201,10 @@ adicionais de publicador, Auxiliar ou Condutor.
     militares cadastrados. O nome selecionado deve permanecer como
     snapshot histórico, mesmo que o cadastro seja alterado depois; texto
     livre que não corresponda a militar cadastrado não pode ser publicado.
--   A demonstração Next.js guarda os avisos e determinações no
-    `localStorage` deste navegador; permite criar, editar, excluir e
-    fixar publicações criadas na própria demonstração. O acesso é aberto
-    para teste e não representa autorização real.
+-   A aplicação guarda avisos e determinações demonstrativos no
+    `localStorage`; contas autenticadas localmente podem testar as ações,
+    mas isso não representa autorização institucional nem publicação
+    oficial.
 -   A seleção de arquivo no protótipo apenas demonstra o campo: o
     conteúdo não é enviado ou guardado. A validação real de arquivo,
     armazenamento privado e autorização devem ser implementados no
@@ -217,21 +234,20 @@ O fluxo previsto tem cinco etapas:
 3.  **Abastecimentos:** zero ou mais lançamentos, com comprovantes
     opcionais.
 4.  **Alterações e providências:** ocorrências, confirmação de
-    `Sem alteração` e campos opcionais por setor estão disponíveis
-    temporariamente no navegador.
-5.  **Conferência e finalização:** resumo e indicação de pendências estão
-    disponíveis temporariamente; a confirmação conclui somente uma
-    demonstração local, sem persistir ou finalizar oficialmente.
+    `Sem alteração` e campos opcionais por setor fazem parte do rascunho.
+5.  **Conferência:** exibe resumo e pendências. A conclusão continua
+    demonstrativa e não finaliza oficialmente o serviço.
 
 Etapas anteriores já liberadas podem ser abertas sem perder os dados;
 uma etapa futura só é liberada após validação da etapa anterior. Em
 telas pequenas, o indicador de etapas pode rolar horizontalmente e deve
 permanecer legível e utilizável por toque e teclado.
 
-O rascunho poderá ser editado pelo responsável antes de finalizar. Na
-aplicação final, deve ser persistido no banco e recuperável em outro
-dispositivo autorizado. A finalização exige conferência, validações e
-confirmação explícita.
+O rascunho pode ser salvo no PostgreSQL local, reaberto e atualizado pela
+conta proprietária; `portal_admin` pode consultar rascunhos alheios, mas
+não editá-los. A política é provisória e restrita ao desenvolvimento. A
+finalização oficial exige decisões de permissão, conferência, validações,
+auditoria e confirmação explícita.
 
 ### Dados gerais
 
@@ -289,26 +305,28 @@ confirmação explícita.
 
 ### Alterações, providências e MOP
 
--   Na demonstração Next.js, a etapa Alterações aceita ocorrências com
+-   Na aplicação Next.js, a etapa Alterações aceita ocorrências com
     categoria, data e horário opcionais e descrição; permite remover
     lançamentos. A confirmação de `Sem alteração` gera o texto exato
     `O serviço transcorreu sem alterações` e não pode coexistir com
-    ocorrências. Os dados não são persistidos.
+    ocorrências. Esses dados são persistidos somente quando o usuário
+    salva o rascunho local.
 -   A demonstração também oferece campos opcionais de providências para
     Frota, Patrimônio e Pessoal. A seção começa recolhida e pode ser
     expandida pelo título; usa o controle nativo de detalhes, acessível
-    por mouse e teclado. Os dados não são persistidos.
+    por mouse e teclado. Os campos são incluídos no rascunho local.
 -   A etapa de conferência Next.js mostra dados gerais, viaturas,
     abastecimentos, alterações e providências, com atalhos para voltar
-    às etapas de edição e revalidação das regras obrigatórias. Não salva
-    a passagem.
+    às etapas de edição e revalidação das regras obrigatórias. O botão
+    de salvamento persiste o rascunho; a conferência não finaliza o
+    serviço.
 -   Quando as validações obrigatórias estão atendidas, a demonstração
     permite solicitar a conclusão e exige uma segunda confirmação. Após
-    concluir, bloqueia a edição nesta sessão e informa que os dados não
-    foram salvos e serão perdidos ao sair/recarregar. Isso não é
-    finalização oficial.
--   Persistência e trilha de auditoria ainda não estão implementadas na
-    aplicação Next.js.
+    concluir, bloqueia a edição nesta sessão. Essa ação é apenas visual e
+    não altera nem finaliza oficialmente o rascunho persistido.
+-   Persistência de rascunhos está implementada no PostgreSQL local;
+    finalização oficial e auditoria de correções administrativas ainda
+    não estão implementadas.
 -   Categorias padrão: `Viaturas`, `Patrimônio`, `Pessoal`,
     `Instalações`, `Instruções e atividades` e `Outros`.
 -   Cada ocorrência real registra categoria, data/horário quando
@@ -347,13 +365,14 @@ confirmação explícita.
 
 ## 9. Persistência e segurança
 
--   Protótipos usam armazenamento local e dados demonstrativos; não são
-    persistência compartilhada ou segurança de produção.
--   PostgreSQL/Supabase são possibilidades em avaliação; banco,
-    autenticação, autorização, armazenamento de arquivos e hospedagem
-    não estão configurados.
--   Definir e testar arquitetura com dados fictícios por etapas antes
-    do salvamento definitivo.
+-   PostgreSQL local e Better Auth estão configurados para
+    desenvolvimento. A migração 0008 salva rascunhos parciais em tabela
+    separada das passagens completas; isso não é persistência institucional.
+-   QIS, designações manuais de Escalas e Avisos continuam locais. Não há
+    armazenamento privado de comprovantes, RLS, identidade institucional,
+    backup ou hospedagem de produção.
+-   Continuar validando arquitetura e permissões com dados fictícios;
+    não considerar rascunhos locais como registros oficiais.
 -   Separar interface, regras de negócio e acesso a dados; validar no
     servidor e no banco. Não confiar apenas em controles do navegador.
 -   Proteger arquivos em armazenamento privado, validar tipo e tamanho,

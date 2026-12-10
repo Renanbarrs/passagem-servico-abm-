@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "period": {
     "start_date": "2026-10-01",
     "end_date": "2026-10-10"
@@ -81,45 +81,130 @@
   ],
   "fairness_baseline": {
     "member-01": {
-      "expected_total": { "numerator": 10, "denominator": 3 },
+      "expected_total": { "numerator": 25, "denominator": 6 },
       "expected_auxiliary": { "numerator": 5, "denominator": 2 },
       "expected_driver": { "numerator": 5, "denominator": 3 }
     },
     "member-02": {
-      "expected_total": { "numerator": 10, "denominator": 3 },
+      "expected_total": { "numerator": 25, "denominator": 6 },
       "expected_auxiliary": { "numerator": 5, "denominator": 2 },
       "expected_driver": { "numerator": 5, "denominator": 3 }
     },
     "member-03": {
-      "expected_total": { "numerator": 10, "denominator": 3 },
+      "expected_total": { "numerator": 25, "denominator": 6 },
       "expected_auxiliary": { "numerator": 5, "denominator": 2 },
       "expected_driver": { "numerator": 5, "denominator": 3 }
     },
     "member-04": {
-      "expected_total": { "numerator": 10, "denominator": 3 },
+      "expected_total": { "numerator": 25, "denominator": 6 },
       "expected_auxiliary": { "numerator": 5, "denominator": 2 },
       "expected_driver": { "numerator": 5, "denominator": 3 }
     },
     "member-05": {
-      "expected_total": { "numerator": 10, "denominator": 3 },
+      "expected_total": { "numerator": 25, "denominator": 6 },
       "expected_auxiliary": { "numerator": 5, "denominator": 2 },
       "expected_driver": { "numerator": 5, "denominator": 3 }
     },
     "member-06": {
-      "expected_total": { "numerator": 10, "denominator": 3 },
+      "expected_total": { "numerator": 25, "denominator": 6 },
       "expected_auxiliary": { "numerator": 5, "denominator": 2 },
       "expected_driver": { "numerator": 5, "denominator": 3 }
     },
     "member-07": {
-      "expected_total": { "numerator": 10, "denominator": 3 },
+      "expected_total": { "numerator": 5, "denominator": 2 },
       "expected_auxiliary": { "numerator": 5, "denominator": 2 },
       "expected_driver": { "numerator": 0, "denominator": 1 }
     },
     "member-08": {
-      "expected_total": { "numerator": 10, "denominator": 3 },
+      "expected_total": { "numerator": 5, "denominator": 2 },
       "expected_auxiliary": { "numerator": 5, "denominator": 2 },
       "expected_driver": { "numerator": 0, "denominator": 1 }
     }
   },
-  "historical_services": []
+  "historical_services": [],
+  "expectations": {
+    "scale": 1000000,
+    "daily_marginals": [
+      {"date":"2026-10-01","member_id":"member-01","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-01","member_id":"member-02","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-01","member_id":"member-03","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-01","member_id":"member-04","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-01","member_id":"member-05","auxiliary_units":125000,"driver_units":166666},
+      {"date":"2026-10-01","member_id":"member-06","auxiliary_units":125000,"driver_units":166666},
+      {"date":"2026-10-01","member_id":"member-07","auxiliary_units":125000,"driver_units":0},
+      {"date":"2026-10-01","member_id":"member-08","auxiliary_units":125000,"driver_units":0},
+      {"date":"2026-10-02","member_id":"member-01","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-02","member_id":"member-02","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-02","member_id":"member-03","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-02","member_id":"member-04","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-02","member_id":"member-05","auxiliary_units":125000,"driver_units":166666},
+      {"date":"2026-10-02","member_id":"member-06","auxiliary_units":125000,"driver_units":166666},
+      {"date":"2026-10-02","member_id":"member-07","auxiliary_units":125000,"driver_units":0},
+      {"date":"2026-10-02","member_id":"member-08","auxiliary_units":125000,"driver_units":0},
+      {"date":"2026-10-03","member_id":"member-01","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-03","member_id":"member-02","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-03","member_id":"member-03","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-03","member_id":"member-04","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-03","member_id":"member-05","auxiliary_units":125000,"driver_units":166666},
+      {"date":"2026-10-03","member_id":"member-06","auxiliary_units":125000,"driver_units":166666},
+      {"date":"2026-10-03","member_id":"member-07","auxiliary_units":125000,"driver_units":0},
+      {"date":"2026-10-03","member_id":"member-08","auxiliary_units":125000,"driver_units":0},
+      {"date":"2026-10-04","member_id":"member-01","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-04","member_id":"member-02","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-04","member_id":"member-03","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-04","member_id":"member-04","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-04","member_id":"member-05","auxiliary_units":125000,"driver_units":166666},
+      {"date":"2026-10-04","member_id":"member-06","auxiliary_units":125000,"driver_units":166666},
+      {"date":"2026-10-04","member_id":"member-07","auxiliary_units":125000,"driver_units":0},
+      {"date":"2026-10-04","member_id":"member-08","auxiliary_units":125000,"driver_units":0},
+      {"date":"2026-10-05","member_id":"member-01","auxiliary_units":142858,"driver_units":166667},
+      {"date":"2026-10-05","member_id":"member-02","auxiliary_units":142857,"driver_units":166667},
+      {"date":"2026-10-05","member_id":"member-03","auxiliary_units":142857,"driver_units":166667},
+      {"date":"2026-10-05","member_id":"member-04","auxiliary_units":142857,"driver_units":166667},
+      {"date":"2026-10-05","member_id":"member-05","auxiliary_units":142857,"driver_units":166666},
+      {"date":"2026-10-05","member_id":"member-06","auxiliary_units":142857,"driver_units":166666},
+      {"date":"2026-10-05","member_id":"member-07","auxiliary_units":142857,"driver_units":0},
+      {"date":"2026-10-05","member_id":"member-08","auxiliary_units":0,"driver_units":0},
+      {"date":"2026-10-06","member_id":"member-01","auxiliary_units":142858,"driver_units":166667},
+      {"date":"2026-10-06","member_id":"member-02","auxiliary_units":142857,"driver_units":166667},
+      {"date":"2026-10-06","member_id":"member-03","auxiliary_units":142857,"driver_units":166667},
+      {"date":"2026-10-06","member_id":"member-04","auxiliary_units":142857,"driver_units":166667},
+      {"date":"2026-10-06","member_id":"member-05","auxiliary_units":142857,"driver_units":166666},
+      {"date":"2026-10-06","member_id":"member-06","auxiliary_units":142857,"driver_units":166666},
+      {"date":"2026-10-06","member_id":"member-07","auxiliary_units":142857,"driver_units":0},
+      {"date":"2026-10-06","member_id":"member-08","auxiliary_units":0,"driver_units":0},
+      {"date":"2026-10-07","member_id":"member-01","auxiliary_units":142858,"driver_units":166667},
+      {"date":"2026-10-07","member_id":"member-02","auxiliary_units":142857,"driver_units":166667},
+      {"date":"2026-10-07","member_id":"member-03","auxiliary_units":142857,"driver_units":166667},
+      {"date":"2026-10-07","member_id":"member-04","auxiliary_units":142857,"driver_units":166667},
+      {"date":"2026-10-07","member_id":"member-05","auxiliary_units":142857,"driver_units":166666},
+      {"date":"2026-10-07","member_id":"member-06","auxiliary_units":142857,"driver_units":166666},
+      {"date":"2026-10-07","member_id":"member-07","auxiliary_units":142857,"driver_units":0},
+      {"date":"2026-10-07","member_id":"member-08","auxiliary_units":0,"driver_units":0},
+      {"date":"2026-10-08","member_id":"member-01","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-08","member_id":"member-02","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-08","member_id":"member-03","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-08","member_id":"member-04","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-08","member_id":"member-05","auxiliary_units":125000,"driver_units":166666},
+      {"date":"2026-10-08","member_id":"member-06","auxiliary_units":125000,"driver_units":166666},
+      {"date":"2026-10-08","member_id":"member-07","auxiliary_units":125000,"driver_units":0},
+      {"date":"2026-10-08","member_id":"member-08","auxiliary_units":125000,"driver_units":0},
+      {"date":"2026-10-09","member_id":"member-01","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-09","member_id":"member-02","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-09","member_id":"member-03","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-09","member_id":"member-04","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-09","member_id":"member-05","auxiliary_units":125000,"driver_units":166666},
+      {"date":"2026-10-09","member_id":"member-06","auxiliary_units":125000,"driver_units":166666},
+      {"date":"2026-10-09","member_id":"member-07","auxiliary_units":125000,"driver_units":0},
+      {"date":"2026-10-09","member_id":"member-08","auxiliary_units":125000,"driver_units":0},
+      {"date":"2026-10-10","member_id":"member-01","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-10","member_id":"member-02","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-10","member_id":"member-03","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-10","member_id":"member-04","auxiliary_units":125000,"driver_units":166667},
+      {"date":"2026-10-10","member_id":"member-05","auxiliary_units":125000,"driver_units":166666},
+      {"date":"2026-10-10","member_id":"member-06","auxiliary_units":125000,"driver_units":166666},
+      {"date":"2026-10-10","member_id":"member-07","auxiliary_units":125000,"driver_units":0},
+      {"date":"2026-10-10","member_id":"member-08","auxiliary_units":125000,"driver_units":0}
+    ]
+  }
 }

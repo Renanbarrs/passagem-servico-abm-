@@ -1,23 +1,41 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import AlterationsDataForm, {
-  type ActionsBySector,
+  createInitialAlterationsData,
   type AlterationsData,
-  type Occurrence,
+  type AlterationsDraftData,
 } from "@/components/alterations-data-form";
 import FuelingDataForm, {
+  createInitialFuelingData,
+  type FuelingDataDraft,
   type ValidatedFueling,
 } from "@/components/fueling-data-form";
 import GeneralDataForm, {
+  createInitialGeneralData,
   type GeneralData,
 } from "@/components/general-data-form";
 import PassageReview from "@/components/passage-review";
 import VehicleDataForm, {
-  initialVehicleData,
+  createInitialVehicleData,
   type VehicleData,
   type VehicleId,
 } from "@/components/vehicle-data-form";
+import { authClient } from "@/lib/auth-client";
+import {
+  hasPortalPermission,
+  portalPermissions,
+} from "@/lib/auth/permissions";
+import {
+  parseServicePassageDraftData,
+} from "@/lib/passage/draft-validation";
+import {
+  stableStringifyPassageDraftData,
+  type ServicePassageDraft,
+  type ServicePassageDraftData,
+  type ServicePassageDraftSummary,
+} from "@/lib/passage/draft-types";
 
 const steps = [
   "Dados gerais",
@@ -28,72 +46,562 @@ const steps = [
 ];
 
 export default function PassageWizard() {
-  const [currentStep, setCurrentStep] = useState(0);
-  const [highestUnlockedStep, setHighestUnlockedStep] = useState(0);
-  const [vehicleData, setVehicleData] =
-    useState<Record<VehicleId, VehicleData>>(initialVehicleData);
-  const [generalData, setGeneralData] = useState<GeneralData | null>(null);
-  const [fuelings, setFuelings] = useState<ValidatedFueling[]>([]);
-  const [occurrences, setOccurrences] = useState<Occurrence[]>([]);
-  const [actionsBySector, setActionsBySector] = useState<ActionsBySector>({
-    Frota: "",
-    Patrimônio: "",
-    Pessoal: "",
-  });
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const requestedDraftId = searchParams.get("draftId");
+  const { data: session } = authClient.useSession();
+  const canReadAllDrafts = hasPortalPermission(
+    session?.user.role,
+    portalPermissions.servicePassage.readAll,
+  );
+  const [initialDraftData] = useState<ServicePassageDraftData>(
+    createInitialPassageDraftData,
+  );
+  const [draftData, setDraftData] =
+    useState<ServicePassageDraftData>(initialDraftData);
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [draftVersion, setDraftVersion] = useState(0);
+  const [creationIdempotencyKey, setCreationIdempotencyKey] = useState<
+    string | null
+  >(null);
+  const [savedDataKey, setSavedDataKey] = useState(() =>
+    stableStringifyPassageDraftData(initialDraftData),
+  );
+  const [formRevision, setFormRevision] = useState(0);
+  const [drafts, setDrafts] = useState<ServicePassageDraftSummary[]>([]);
+  const [draftListLoading, setDraftListLoading] = useState(true);
+  const [draftListError, setDraftListError] = useState("");
+  const [pendingOperation, setPendingOperation] = useState<
+    "loading" | "saving" | null
+  >(null);
+  const [saveError, setSaveError] = useState("");
+  const [saveMessage, setSaveMessage] = useState("");
+  const [requestedDraftErrorId, setRequestedDraftErrorId] = useState<
+    string | null
+  >(null);
+  const [resolvedRequestedDraftId, setResolvedRequestedDraftId] = useState<
+    string | null
+  >(null);
+  const [pendingOpen, setPendingOpen] = useState<
+    { kind: "new" } | { kind: "saved"; id: string } | null
+  >(null);
   const [demoFinalized, setDemoFinalized] = useState(false);
+  const currentStep = draftData.currentStep;
+  const highestUnlockedStep = draftData.highestUnlockedStep;
+  const generalData = draftData.generalData;
+  const vehicleData = draftData.vehicleData;
+  const fuelings = draftData.fuelings.entries;
+  const occurrences = draftData.alterations.occurrences;
+  const actionsBySector = draftData.alterations.actionsBySector;
+  const currentDraftDataKey = stableStringifyPassageDraftData(draftData);
+  const isDirty = currentDraftDataKey !== savedDataKey;
+  const canSave = !draftId || isDirty;
+  const requestedDraftLoading = Boolean(
+    requestedDraftId &&
+      requestedDraftId !== requestedDraftErrorId &&
+      requestedDraftId !== resolvedRequestedDraftId,
+  );
+  const isLoadingDraft =
+    pendingOperation === "loading" || requestedDraftLoading;
+  const savePending = pendingOperation !== null || requestedDraftLoading;
+
+  const handleGeneralDraftChange = useCallback((data: GeneralData) => {
+    setDraftData((current) => ({ ...current, generalData: data }));
+  }, [setDraftData]);
+
+  const handleVehicleDraftChange = useCallback(
+    (data: Record<VehicleId, VehicleData>) => {
+      setDraftData((current) => ({ ...current, vehicleData: data }));
+    },
+    [setDraftData],
+  );
+
+  const handleFuelingDraftChange = useCallback((data: FuelingDataDraft) => {
+    setDraftData((current) => ({ ...current, fuelings: data }));
+  }, [setDraftData]);
+
+  const handleAlterationsDraftChange = useCallback(
+    (data: AlterationsDraftData) => {
+      setDraftData((current) => ({ ...current, alterations: data }));
+    },
+    [setDraftData],
+  );
 
   function handleGeneralDataEdit() {
-    if (highestUnlockedStep > 0) {
-      setHighestUnlockedStep(0);
-      setCurrentStep(0);
-    }
+    setDraftData((current) => ({
+      ...current,
+      highestUnlockedStep: current.highestUnlockedStep > 0
+        ? 0
+        : current.highestUnlockedStep,
+      currentStep: 0,
+    }));
   }
 
   function handleGeneralDataContinue(data: GeneralData) {
-    setGeneralData(data);
-    setHighestUnlockedStep((unlocked) => Math.max(unlocked, 1));
-    setCurrentStep(1);
+    setDraftData((current) => ({
+      ...current,
+      generalData: data,
+      highestUnlockedStep: Math.max(current.highestUnlockedStep, 1),
+      currentStep: 1,
+    }));
   }
 
   function handleVehicleEdit() {
-    if (highestUnlockedStep > 1) {
-      setHighestUnlockedStep(1);
-      setCurrentStep(1);
-    }
+    setDraftData((current) =>
+      current.highestUnlockedStep > 1
+        ? { ...current, highestUnlockedStep: 1, currentStep: 1 }
+        : current,
+    );
   }
 
   function handleVehicleContinue(data: Record<VehicleId, VehicleData>) {
-    setVehicleData(data);
-    setHighestUnlockedStep((unlocked) => Math.max(unlocked, 2));
-    setCurrentStep(2);
+    setDraftData((current) => ({
+      ...current,
+      vehicleData: data,
+      highestUnlockedStep: Math.max(current.highestUnlockedStep, 2),
+      currentStep: 2,
+    }));
   }
 
   function handleFuelingEdit() {
-    if (highestUnlockedStep > 2) {
-      setHighestUnlockedStep(2);
-      setCurrentStep(2);
-    }
+    setDraftData((current) =>
+      current.highestUnlockedStep > 2
+        ? { ...current, highestUnlockedStep: 2, currentStep: 2 }
+        : current,
+    );
   }
 
   function handleAlterationEdit() {
-    if (highestUnlockedStep > 3) {
-      setHighestUnlockedStep(3);
-      setCurrentStep(3);
-    }
+    setDraftData((current) =>
+      current.highestUnlockedStep > 3
+        ? { ...current, highestUnlockedStep: 3, currentStep: 3 }
+        : current,
+    );
   }
 
   function handleAlterationsContinue(data: AlterationsData) {
-    setOccurrences(data.occurrences);
-    setActionsBySector(data.actionsBySector);
-    setHighestUnlockedStep((unlocked) => Math.max(unlocked, 4));
-    setCurrentStep(4);
+    setDraftData((current) => ({
+      ...current,
+      alterations: {
+        ...current.alterations,
+        occurrences: data.occurrences,
+        actionsBySector: data.actionsBySector,
+      },
+      highestUnlockedStep: Math.max(current.highestUnlockedStep, 4),
+      currentStep: 4,
+    }));
+  }
+
+  function handleFuelingsContinue(data: ValidatedFueling[]) {
+    setDraftData((current) => ({
+      ...current,
+      fuelings: { ...current.fuelings, entries: data },
+      highestUnlockedStep: Math.max(current.highestUnlockedStep, 3),
+      currentStep: 3,
+    }));
+  }
+
+  const refreshDrafts = useCallback(async () => {
+    setDraftListLoading(true);
+    setDraftListError("");
+    try {
+      setDrafts(await fetchPassageDraftSummaries());
+    } catch (cause) {
+      setDraftListError(
+        cause instanceof Error
+          ? cause.message
+          : "Não foi possível consultar os rascunhos salvos.",
+      );
+    } finally {
+      setDraftListLoading(false);
+    }
+  }, [setDrafts, setDraftListError, setDraftListLoading]);
+
+  useEffect(() => {
+    let active = true;
+    const loadInitialDrafts = async () => {
+      try {
+        const loadedDrafts = await fetchPassageDraftSummaries();
+        if (!active) return;
+        setDrafts(loadedDrafts);
+        setDraftListError("");
+      } catch (cause) {
+        if (active) {
+          setDraftListError(
+            cause instanceof Error
+              ? cause.message
+              : "Não foi possível consultar os rascunhos salvos.",
+          );
+        }
+      } finally {
+        if (active) setDraftListLoading(false);
+      }
+    };
+
+    void loadInitialDrafts();
+    return () => {
+      active = false;
+    };
+  }, [setDrafts, setDraftListError, setDraftListLoading]);
+
+  const applyLoadedDraft = useCallback((loaded: ServicePassageDraft) => {
+    setDraftData(loaded.data);
+    setDraftId(loaded.id);
+    setDraftVersion(loaded.draftVersion);
+    setCreationIdempotencyKey(null);
+    setSavedDataKey(stableStringifyPassageDraftData(loaded.data));
+    setFormRevision((revision) => revision + 1);
+    setDemoFinalized(false);
+    setSaveMessage(
+      `Rascunho da versão ${loaded.draftVersion} recuperado do PostgreSQL.`,
+    );
+  }, [
+    setCreationIdempotencyKey,
+    setDemoFinalized,
+    setDraftData,
+    setDraftId,
+    setDraftVersion,
+    setFormRevision,
+    setSaveMessage,
+    setSavedDataKey,
+  ]);
+
+  const loadDraft = useCallback(async (id: string) => {
+    setPendingOperation("loading");
+    setSaveError("");
+    setSaveMessage("");
+    try {
+      const loaded = await fetchServicePassageDraft(id);
+      applyLoadedDraft(loaded);
+      setRequestedDraftErrorId(null);
+      setResolvedRequestedDraftId(id);
+      router.replace(`/nova-passagem?draftId=${encodeURIComponent(id)}`, {
+        scroll: false,
+      });
+    } catch (cause) {
+      setSaveError(
+        cause instanceof Error
+          ? cause.message
+          : "Não foi possível recuperar a passagem salva.",
+      );
+    } finally {
+      setPendingOperation(null);
+    }
+  }, [
+    applyLoadedDraft,
+    setPendingOperation,
+    setRequestedDraftErrorId,
+    setResolvedRequestedDraftId,
+    setSaveError,
+    setSaveMessage,
+    router,
+  ]);
+
+  useEffect(() => {
+    if (!requestedDraftId || requestedDraftId === resolvedRequestedDraftId) {
+      return;
+    }
+    let active = true;
+    const loadRequestedDraft = async () => {
+      try {
+        const loaded = await fetchServicePassageDraft(requestedDraftId);
+        if (!active) return;
+        applyLoadedDraft(loaded);
+        setRequestedDraftErrorId(null);
+        setResolvedRequestedDraftId(requestedDraftId);
+        setSaveError("");
+      } catch (cause) {
+        if (!active) return;
+        setRequestedDraftErrorId(requestedDraftId);
+        setSaveMessage("");
+        setSaveError(
+          cause instanceof Error
+            ? cause.message
+            : "Não foi possível recuperar a passagem salva.",
+        );
+      }
+    };
+
+    void loadRequestedDraft();
+    return () => {
+      active = false;
+    };
+  }, [
+    applyLoadedDraft,
+    requestedDraftId,
+    resolvedRequestedDraftId,
+    setRequestedDraftErrorId,
+    setResolvedRequestedDraftId,
+    setSaveError,
+    setSaveMessage,
+  ]);
+
+  function resetToNewDraft() {
+    const initialData = createInitialPassageDraftData();
+    setDraftData(initialData);
+    setDraftId(null);
+    setDraftVersion(0);
+    setCreationIdempotencyKey(null);
+    setSavedDataKey(stableStringifyPassageDraftData(initialData));
+    setFormRevision((revision) => revision + 1);
+    setDemoFinalized(false);
+    setSaveError("");
+    setSaveMessage("");
+  }
+
+  function requestNewDraft() {
+    if (isDirty) {
+      setPendingOpen({ kind: "new" });
+      return;
+    }
+    resetToNewDraft();
+  }
+
+  function requestOpenDraft(id: string) {
+    if (isDirty) {
+      setPendingOpen({ kind: "saved", id });
+      return;
+    }
+    void loadDraft(id);
+  }
+
+  function discardAndContinue() {
+    const target = pendingOpen;
+    setPendingOpen(null);
+    if (!target) return;
+    if (target.kind === "new") {
+      resetToNewDraft();
+    } else {
+      void loadDraft(target.id);
+    }
+  }
+
+  async function saveDraft() {
+    if (savePending) return;
+    setPendingOperation("saving");
+    setSaveError("");
+    setSaveMessage("");
+    const dataToSave = draftData;
+    const submittedDataKey = stableStringifyPassageDraftData(dataToSave);
+    const idempotencyKey =
+      draftId === null
+        ? creationIdempotencyKey ?? crypto.randomUUID()
+        : null;
+    if (idempotencyKey && creationIdempotencyKey === null) {
+      setCreationIdempotencyKey(idempotencyKey);
+    }
+
+    try {
+      const response = await fetch(
+        draftId
+          ? `/api/service-passages/drafts/${encodeURIComponent(draftId)}`
+          : "/api/service-passages/drafts",
+        {
+          method: draftId ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(
+            draftId
+              ? { expectedVersion: draftVersion, data: dataToSave }
+              : { idempotencyKey, data: dataToSave },
+          ),
+        },
+      );
+      const payload: unknown = await response.json();
+      if (!response.ok) throw new Error(readError(payload));
+      if (!isRecord(payload) || !isServicePassageDraft(payload.data)) {
+        throw new Error("A API não confirmou o rascunho salvo.");
+      }
+
+      const saved = payload.data;
+      setDraftId(saved.id);
+      setDraftVersion(saved.draftVersion);
+      setCreationIdempotencyKey(null);
+      const savedKey = stableStringifyPassageDraftData(saved.data);
+      setSavedDataKey(savedKey);
+      setDraftData((current) =>
+        stableStringifyPassageDraftData(current) === submittedDataKey
+          ? saved.data
+          : current,
+      );
+      setSaveMessage(
+        `Rascunho salvo no PostgreSQL · versão ${saved.draftVersion}.`,
+      );
+      void refreshDrafts();
+    } catch (cause) {
+      setSaveError(
+        cause instanceof Error
+          ? cause.message
+          : "Não foi possível salvar o rascunho.",
+      );
+    } finally {
+      setPendingOperation(null);
+    }
   }
 
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <section
+        aria-labelledby="passage-drafts-title"
+        className="border-b border-slate-200 bg-slate-50/70 p-4 sm:p-5"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#356cf0]">
+              Rascunhos persistidos · PostgreSQL local
+            </p>
+            <p className="mt-1 text-[11px] leading-5 text-slate-600">
+              Política provisória de desenvolvimento: cada conta edita apenas
+              os próprios rascunhos; o administrador do Portal pode consultar
+              todos. Isso não concede autoridade institucional.
+            </p>
+            <h2
+              className="mt-1 text-sm font-bold text-slate-900"
+              id="passage-drafts-title"
+            >
+              {draftId ? "Passagem em edição" : "Nova passagem de serviço"}
+            </h2>
+            <p className="mt-1 text-xs text-slate-600" role="status">
+              {savePending
+                ? isLoadingDraft
+                  ? "Carregando rascunho..."
+                  : "Salvando rascunho..."
+                : isDirty
+                  ? "Há alterações não salvas."
+                  : draftId
+                    ? `Versão ${draftVersion} salva.`
+                    : "Preencha as etapas e salve quando desejar."}
+            </p>
+            {saveMessage ? (
+              <p className="mt-1 text-xs font-medium text-emerald-800" role="status">
+                {saveMessage}
+              </p>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              className="min-h-10 rounded-lg bg-[#172f58] px-3 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={savePending || !canSave}
+              onClick={() => void saveDraft()}
+              type="button"
+            >
+              {isLoadingDraft
+                ? "Carregando..."
+                : pendingOperation === "saving"
+                  ? "Salvando..."
+                  : "Salvar rascunho"}
+            </button>
+            <button
+              className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 disabled:opacity-50"
+              disabled={savePending}
+              onClick={requestNewDraft}
+              type="button"
+            >
+              Nova passagem
+            </button>
+          </div>
+        </div>
+
+        {saveError ? (
+          <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
+            {saveError}
+          </p>
+        ) : null}
+
+        {pendingOpen ? (
+          <div
+            aria-labelledby="discard-passage-title"
+            className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3"
+            role="alertdialog"
+          >
+            <p className="text-sm font-semibold text-amber-950" id="discard-passage-title">
+              Há alterações não salvas. Elas serão descartadas se você abrir
+              outro rascunho.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button
+                className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700"
+                onClick={() => setPendingOpen(null)}
+                type="button"
+              >
+                Continuar editando
+              </button>
+              <button
+                className="min-h-10 rounded-lg bg-amber-800 px-3 text-xs font-bold text-white"
+                onClick={() => void discardAndContinue()}
+                type="button"
+              >
+                {pendingOpen.kind === "new"
+                  ? "Descartar e iniciar novo rascunho"
+                  : "Descartar e abrir o rascunho"}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        <div className="mt-3 border-t border-slate-200 pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xs font-bold text-slate-800">
+              Passagens salvas ({drafts.length})
+            </h3>
+            <button
+              className="min-h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 disabled:opacity-50"
+              disabled={draftListLoading}
+              onClick={() => void refreshDrafts()}
+              type="button"
+            >
+              Atualizar lista
+            </button>
+          </div>
+          {draftListLoading ? (
+            <p className="mt-2 text-xs text-slate-600" role="status">
+              Consultando passagens salvas...
+            </p>
+          ) : draftListError ? (
+            <p className="mt-2 text-xs text-red-800" role="alert">
+              {draftListError}
+            </p>
+          ) : drafts.length === 0 ? (
+            <p className="mt-2 text-xs text-slate-600">
+              Ainda não há rascunhos persistidos para esta conta.
+            </p>
+          ) : (
+            <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+              {drafts.map((draft) => (
+                <li key={draft.id}>
+                  <button
+                    aria-current={draft.id === draftId ? "true" : undefined}
+                    className="min-h-16 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-left hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50"
+                    disabled={savePending}
+                    onClick={() => requestOpenDraft(draft.id)}
+                    type="button"
+                  >
+                    <span className="block text-xs font-bold text-slate-900">
+                      {draft.startDate
+                        ? `Serviço iniciado em ${formatDraftDate(draft.startDate)}`
+                        : "Passagem sem data inicial"}
+                      {draft.endDate
+                        ? ` · até ${formatDraftDate(draft.endDate)}`
+                        : ""}
+                    </span>
+                    <span className="mt-1 block text-[11px] text-slate-600">
+                      Atualizado em {formatDraftTimestamp(draft.updatedAt)} ·
+                      versão {draft.draftVersion}
+                      {canReadAllDrafts && draft.ownerLabel
+                        ? ` · ${draft.ownerLabel}`
+                        : ""}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
       <nav
         aria-label="Etapas da passagem de serviço"
         className="overflow-x-auto overscroll-x-contain border-b border-slate-200 px-4 py-3 sm:px-6"
+        inert={savePending}
       >
         <ol className="flex min-w-max items-center sm:w-full">
           {steps.map((step, index) => {
@@ -119,7 +627,12 @@ export default function PassageWizard() {
                         : "text-slate-600"
                   }`}
                   disabled={!isAvailable}
-                  onClick={() => setCurrentStep(index)}
+                  onClick={() =>
+                    setDraftData((current) => ({
+                      ...current,
+                      currentStep: index,
+                    }))
+                  }
                   type="button"
                 >
                   <span
@@ -151,7 +664,11 @@ export default function PassageWizard() {
         </ol>
       </nav>
 
-      <div className="p-4 sm:p-6 lg:p-7">
+      <div
+        aria-busy={savePending}
+        className="p-4 sm:p-6 lg:p-7"
+        inert={savePending}
+      >
         <section
           aria-labelledby="general-step-title"
           hidden={currentStep !== 0}
@@ -171,8 +688,12 @@ export default function PassageWizard() {
             </p>
           </div>
           <GeneralDataForm
+            key={`general-${formRevision}`}
+            allowRosterSuggestions={!draftId}
+            initialValue={draftData.generalData}
             onChange={handleGeneralDataEdit}
             onContinue={handleGeneralDataContinue}
+            onDraftChange={handleGeneralDraftChange}
           />
         </section>
 
@@ -196,8 +717,13 @@ export default function PassageWizard() {
             </p>
           </div>
           <VehicleDataForm
-            onBack={() => setCurrentStep(0)}
+            key={`vehicles-${formRevision}`}
+            initialValue={draftData.vehicleData}
+            onBack={() =>
+              setDraftData((current) => ({ ...current, currentStep: 0 }))
+            }
             onContinue={handleVehicleContinue}
+            onDraftChange={handleVehicleDraftChange}
             onEdit={handleVehicleEdit}
           />
         </section>
@@ -222,23 +748,15 @@ export default function PassageWizard() {
             </p>
           </div>
           <FuelingDataForm
-            onBack={() => setCurrentStep(1)}
-            onContinue={(data) => {
-              setFuelings(data);
-              setHighestUnlockedStep((unlocked) => Math.max(unlocked, 3));
-              setCurrentStep(3);
-            }}
-            onEdit={handleFuelingEdit}
-            servicePeriod={
-              generalData
-                ? {
-                    startDate: generalData.startDate,
-                    startTime: generalData.startTime,
-                    endDate: generalData.endDate,
-                    endTime: generalData.endTime,
-                  }
-                : null
+            key={`fuelings-${formRevision}`}
+            initialValue={draftData.fuelings}
+            onBack={() =>
+              setDraftData((current) => ({ ...current, currentStep: 1 }))
             }
+            onContinue={handleFuelingsContinue}
+            onDraftChange={handleFuelingDraftChange}
+            onEdit={handleFuelingEdit}
+            servicePeriod={highestUnlockedStep >= 1 ? generalData : null}
             vehicleData={vehicleData}
           />
         </section>
@@ -263,8 +781,13 @@ export default function PassageWizard() {
             </p>
           </div>
           <AlterationsDataForm
-            onBack={() => setCurrentStep(2)}
+            key={`alterations-${formRevision}`}
+            initialValue={draftData.alterations}
+            onBack={() =>
+              setDraftData((current) => ({ ...current, currentStep: 2 }))
+            }
             onContinue={handleAlterationsContinue}
+            onDraftChange={handleAlterationsDraftChange}
             onEdit={handleAlterationEdit}
           />
         </section>
@@ -290,15 +813,127 @@ export default function PassageWizard() {
           <PassageReview
             actionsBySector={actionsBySector}
             fuelings={fuelings}
-            generalData={generalData}
+            generalData={highestUnlockedStep >= 1 ? generalData : null}
             isFinalized={demoFinalized}
             onFinalize={() => setDemoFinalized(true)}
             occurrences={occurrences}
-            onEditStep={setCurrentStep}
+            onEditStep={(step) =>
+              setDraftData((current) => ({ ...current, currentStep: step }))
+            }
             vehicleData={vehicleData}
           />
         </section>
       </div>
     </div>
   );
+}
+
+function createInitialPassageDraftData(): ServicePassageDraftData {
+  return {
+    schemaVersion: 1,
+    currentStep: 0,
+    highestUnlockedStep: 0,
+    generalData: createInitialGeneralData(),
+    vehicleData: createInitialVehicleData(),
+    fuelings: createInitialFuelingData(),
+    alterations: createInitialAlterationsData(),
+  };
+}
+
+function isServicePassageDraftSummary(
+  value: unknown,
+): value is ServicePassageDraftSummary {
+  return isRecord(value) && hasServicePassageDraftSummaryFields(value);
+}
+
+function isServicePassageDraft(
+  value: unknown,
+): value is ServicePassageDraft {
+  if (
+    !isRecord(value) ||
+    !hasServicePassageDraftSummaryFields(value) ||
+    !isRecord(value.data)
+  ) {
+    return false;
+  }
+  try {
+    parseServicePassageDraftData(value.data);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function hasServicePassageDraftSummaryFields(
+  value: Record<string, unknown>,
+): boolean {
+  return (
+    typeof value.id === "string" &&
+    value.status === "draft" &&
+    Number.isInteger(value.draftVersion) &&
+    Number(value.draftVersion) >= 1 &&
+    typeof value.createdAt === "string" &&
+    typeof value.updatedAt === "string" &&
+    (value.startDate === null || typeof value.startDate === "string") &&
+    (value.endDate === null || typeof value.endDate === "string") &&
+    (value.ownerLabel === null || typeof value.ownerLabel === "string")
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readError(value: unknown) {
+  return isRecord(value) && typeof value.error === "string"
+    ? value.error
+    : "Não foi possível concluir a operação de rascunho.";
+}
+
+async function fetchPassageDraftSummaries(): Promise<
+  ServicePassageDraftSummary[]
+> {
+  const response = await fetch("/api/service-passages/drafts", {
+    cache: "no-store",
+  });
+  const payload: unknown = await response.json();
+  if (!response.ok) throw new Error(readError(payload));
+  if (
+    !isRecord(payload) ||
+    !Array.isArray(payload.data) ||
+    !payload.data.every(isServicePassageDraftSummary)
+  ) {
+    throw new Error("A API retornou uma lista de rascunhos inválida.");
+  }
+  return payload.data;
+}
+
+async function fetchServicePassageDraft(
+  id: string,
+): Promise<ServicePassageDraft> {
+  const response = await fetch(
+    `/api/service-passages/drafts/${encodeURIComponent(id)}`,
+    { cache: "no-store" },
+  );
+  const payload: unknown = await response.json();
+  if (!response.ok) throw new Error(readError(payload));
+  if (!isRecord(payload) || !isServicePassageDraft(payload.data)) {
+    throw new Error("O rascunho recuperado não corresponde ao contrato salvo.");
+  }
+  return payload.data;
+}
+
+function formatDraftDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const [year, month, day] = value.split("-");
+  return `${day}/${month}/${year}`;
+}
+
+function formatDraftTimestamp(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "data inválida";
+  return new Intl.DateTimeFormat("pt-BR", {
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(date);
 }

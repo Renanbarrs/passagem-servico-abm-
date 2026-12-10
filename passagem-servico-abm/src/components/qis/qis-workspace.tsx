@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import ParticipantSearch from "@/components/participant-search";
-import { militaryOptions } from "@/data/participant-options";
+import { usePersonnelOptions } from "@/lib/personnel/use-personnel-options";
 import {
   createActivityRow,
   createStandardContent,
@@ -55,6 +55,9 @@ export default function QisWorkspace() {
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [conflictingScheduleId, setConflictingScheduleId] = useState("");
+  const responsibleOptions = usePersonnelOptions({
+    date: editingContent?.periodStart ?? "",
+  });
 
   useEffect(() => {
     let active = true;
@@ -245,6 +248,8 @@ export default function QisWorkspace() {
 
     const responsibleError = validateQisResponsibleName(
       editingContent.responsible,
+      false,
+      editingContent.responsibleId,
     );
     if (responsibleError) {
       setError(responsibleError);
@@ -285,6 +290,21 @@ export default function QisWorkspace() {
 
     if (validationMessage) {
       setError(validationMessage);
+      setFeedback("");
+      return;
+    }
+    if (
+      responsibleOptions.loading ||
+      responsibleOptions.error ||
+      !responsibleOptions.options.some(
+        ({ id }) => id === editingContent.responsibleId,
+      )
+    ) {
+      setError(
+        responsibleOptions.error
+          ? "Não foi possível validar o responsável no cadastro central. Verifique a conexão com o banco."
+          : "Selecione novamente um militar ativo no cadastro central antes de publicar.",
+      );
       setFeedback("");
       return;
     }
@@ -510,6 +530,7 @@ export default function QisWorkspace() {
             <QisEditor
               conflictingSchedule={conflictingSchedule ?? null}
               content={editingContent}
+              responsibleOptions={responsibleOptions}
               onChooseAnotherWeek={() => setConflictingScheduleId("")}
               onEditConflictingSchedule={(schedule) => beginEditing(schedule)}
               onAddRow={(index) =>
@@ -977,6 +998,7 @@ function StatusBadge({ status }: { status: QisSchedule["status"] }) {
 function QisEditor({
   conflictingSchedule,
   content,
+  responsibleOptions,
   onAddRow,
   onChangeActivity,
   onChangeContent,
@@ -995,6 +1017,7 @@ function QisEditor({
 }: {
   conflictingSchedule: QisSchedule | null;
   content: QisContent;
+  responsibleOptions: ReturnType<typeof usePersonnelOptions>;
   onAddRow: (index: number) => void;
   onChangeActivity: (
     rowId: string,
@@ -1050,14 +1073,35 @@ function QisEditor({
             hint="Busque e selecione um militar cadastrado na ABM."
             id="qis-responsible"
             label="Responsável pelo QIS"
-            onChange={(responsible) =>
-              onChangeContent((current) => ({ ...current, responsible }))
+            onChange={(responsible, responsibleId, selected) =>
+              onChangeContent((current) => ({
+                ...current,
+                responsible,
+                responsibleId,
+                responsibleFullName: selected?.fullName ?? null,
+                responsibleRank: selected?.rank ?? null,
+                responsibleCategory: selected?.category ?? null,
+              }))
             }
-            options={militaryOptions}
+            options={responsibleOptions.options}
+            selectedId={content.responsibleId}
             selectionRequired
             value={content.responsible}
           />
         </div>
+        {responsibleOptions.error ? (
+          <p className="mt-3 text-xs font-medium text-red-700" role="alert">
+            Não foi possível consultar os militares no banco. Nenhuma lista fictícia será usada.
+          </p>
+        ) : responsibleOptions.loading ? (
+          <p className="mt-3 text-xs text-slate-600" role="status">
+            Consultando o cadastro central...
+          </p>
+        ) : responsibleOptions.options.length === 0 ? (
+          <p className="mt-3 text-xs text-amber-900" role="status">
+            Nenhum militar ativo disponível no cadastro para esta data.
+          </p>
+        ) : null}
         {conflictingSchedule ? (
           <div
             className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4"

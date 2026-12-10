@@ -1,3 +1,5 @@
+import type { PersonnelCategory } from "@/lib/personnel/ranks";
+
 export const announcementCategories = [
   "Informativo",
   "Administrativo",
@@ -16,6 +18,10 @@ export type Announcement = {
   title: string;
   body: string;
   author: string;
+  authorId?: string | null;
+  authorFullName?: string | null;
+  authorRank?: string | null;
+  authorCategory?: PersonnelCategory | null;
   publishedAt: string;
   expiresAt: string;
   pinned: boolean;
