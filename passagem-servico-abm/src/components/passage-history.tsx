@@ -7,10 +7,13 @@ import {
   hasPortalPermission,
   portalPermissions,
 } from "@/lib/auth/permissions";
-import type { ServicePassageDraftSummary } from "@/lib/passage/draft-types";
+import type {
+  FinalizedServicePassageSummary,
+  ServicePassageDraftSummary,
+} from "@/lib/passage/draft-types";
 import {
-  filterPassageDrafts,
-  hasValidPassageDraftHistoryRange,
+  filterPassageHistoryEntries,
+  hasValidPassageHistoryRange,
 } from "@/lib/passage/history";
 
 export default function PassageHistory() {
@@ -20,35 +23,41 @@ export default function PassageHistory() {
     portalPermissions.servicePassage.readAll,
   );
   const [drafts, setDrafts] = useState<ServicePassageDraftSummary[]>([]);
+  const [finalizedPassages, setFinalizedPassages] = useState<
+    FinalizedServicePassageSummary[]
+  >([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [query, setQuery] = useState("");
   const [startDateFrom, setStartDateFrom] = useState("");
   const [startDateTo, setStartDateTo] = useState("");
-  const validDateRange = hasValidPassageDraftHistoryRange(
-    startDateFrom,
-    startDateTo,
-  );
+  const validDateRange = hasValidPassageHistoryRange(startDateFrom, startDateTo);
   const filteredDrafts = useMemo(
+    () => filterPassageHistoryEntries(drafts, { query, startDateFrom, startDateTo }),
+    [drafts, query, startDateFrom, startDateTo],
+  );
+  const filteredFinalizedPassages = useMemo(
     () =>
-      filterPassageDrafts(drafts, {
+      filterPassageHistoryEntries(finalizedPassages, {
         query,
         startDateFrom,
         startDateTo,
       }),
-    [drafts, query, startDateFrom, startDateTo],
+    [finalizedPassages, query, startDateFrom, startDateTo],
   );
 
-  const refreshDrafts = useCallback(async () => {
+  const refreshHistory = useCallback(async () => {
     setLoading(true);
     setLoadError("");
     try {
-      setDrafts(await fetchPassageDraftSummaries());
+      const history = await fetchPassageHistory();
+      setDrafts(history.drafts);
+      setFinalizedPassages(history.finalized);
     } catch (cause) {
       setLoadError(
         cause instanceof Error
           ? cause.message
-          : "Não foi possível consultar os rascunhos salvos.",
+          : "Não foi possível consultar o histórico local.",
       );
     } finally {
       setLoading(false);
@@ -57,18 +66,19 @@ export default function PassageHistory() {
 
   useEffect(() => {
     let active = true;
-    const loadInitialDrafts = async () => {
+    const loadInitialHistory = async () => {
       try {
-        const loadedDrafts = await fetchPassageDraftSummaries();
+        const history = await fetchPassageHistory();
         if (!active) return;
-        setDrafts(loadedDrafts);
+        setDrafts(history.drafts);
+        setFinalizedPassages(history.finalized);
         setLoadError("");
       } catch (cause) {
         if (active) {
           setLoadError(
             cause instanceof Error
               ? cause.message
-              : "Não foi possível consultar os rascunhos salvos.",
+              : "Não foi possível consultar o histórico local.",
           );
         }
       } finally {
@@ -76,7 +86,7 @@ export default function PassageHistory() {
       }
     };
 
-    void loadInitialDrafts();
+    void loadInitialHistory();
     return () => {
       active = false;
     };
@@ -99,10 +109,10 @@ export default function PassageHistory() {
             className="mt-1 text-2xl font-bold tracking-tight text-[#17233a] sm:text-3xl"
             id="passage-history-title"
           >
-            Histórico de rascunhos
+            Histórico local de passagens
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Consulte e continue o preenchimento de passagens salvas.
+            Consulte rascunhos e registros finalizados no ambiente local.
           </p>
         </div>
         <Link
@@ -114,9 +124,10 @@ export default function PassageHistory() {
       </header>
 
       <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-950 sm:text-sm">
-        Esta tela mostra somente rascunhos locais no PostgreSQL. Ela não é um
-        histórico oficial de passagens finalizadas. A lista consulta até 100
-        rascunhos recentes permitidos para sua conta.
+        Esta tela mostra rascunhos e registros finalizados somente no
+        PostgreSQL local; não é um histórico oficial. Passagens finalizadas
+        ficam em modo somente leitura. A consulta exibe até 100 registros
+        recentes de cada tipo permitidos para sua conta.
       </p>
 
       <section
@@ -157,7 +168,7 @@ export default function PassageHistory() {
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <p aria-live="polite" className="text-xs text-slate-500">
             {validDateRange
-              ? `${filteredDrafts.length} rascunho${filteredDrafts.length === 1 ? "" : "s"} encontrado${filteredDrafts.length === 1 ? "" : "s"}.`
+              ? `Resultados: ${filteredDrafts.length} rascunhos e ${filteredFinalizedPassages.length} passagens finalizadas.`
               : ""}
           </p>
           <div className="flex flex-wrap gap-2">
@@ -171,7 +182,7 @@ export default function PassageHistory() {
             <button
               className="min-h-10 rounded-xl border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#356cf0] disabled:cursor-wait disabled:opacity-60"
               disabled={loading}
-              onClick={() => void refreshDrafts()}
+              onClick={() => void refreshHistory()}
               type="button"
             >
               {loading ? "Atualizando..." : "Atualizar lista"}
@@ -197,7 +208,7 @@ export default function PassageHistory() {
           <p>{loadError}</p>
           <button
             className="mt-2 min-h-10 rounded-lg border border-red-300 px-3 text-xs font-semibold hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
-            onClick={() => void refreshDrafts()}
+            onClick={() => void refreshHistory()}
             type="button"
           >
             Tentar novamente
@@ -210,95 +221,199 @@ export default function PassageHistory() {
           className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600"
           role="status"
         >
-          Carregando rascunhos...
+          Carregando histórico local...
         </p>
-      ) : loadError ? null : drafts.length === 0 ? (
-        <section className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center">
-          <h2 className="font-semibold text-slate-900">
-            Nenhum rascunho salvo
-          </h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Quando uma passagem for salva, ela aparecerá nesta lista.
-          </p>
-          <Link
-            className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-[#18345d] px-4 text-sm font-semibold text-white hover:bg-[#244778] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#356cf0]"
-            href="/nova-passagem"
-          >
-            Criar passagem
-          </Link>
-        </section>
-      ) : filteredDrafts.length === 0 ? (
-        <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">
-          Nenhum rascunho corresponde aos filtros informados.
-        </p>
-      ) : (
-        <ul aria-label="Rascunhos salvos" className="space-y-3">
-          {filteredDrafts.map((draft) => (
-            <li
-              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
-              key={draft.id}
+      ) : null}
+
+      {!loading && !loadError ? (
+        <div className="space-y-5">
+          <section aria-labelledby="draft-list-title" className="space-y-3">
+            <h2
+              className="text-lg font-bold text-[#17233a]"
+              id="draft-list-title"
             >
-              <article className="flex flex-wrap items-center justify-between gap-4">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-semibold text-[#17233a]">
-                      {formatServicePeriod(draft.startDate, draft.endDate)}
-                    </h2>
-                    <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-semibold text-amber-900">
-                      Rascunho · versão {draft.draftVersion}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs text-slate-600">
-                    Atualizado em {formatDateTime(draft.updatedAt)}
-                  </p>
-                  {canReadAllDrafts ? (
-                    <p className="mt-1 break-words text-xs text-slate-600">
-                      Responsável: {draft.ownerLabel ?? "Não informado"}
-                    </p>
-                  ) : null}
-                </div>
-                <Link
-                  aria-label={`Reabrir rascunho do serviço ${formatServicePeriod(draft.startDate, draft.endDate)}`}
-                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#18345d] px-4 py-2 text-sm font-semibold text-[#18345d] hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#356cf0]"
-                  href={`/nova-passagem?draftId=${encodeURIComponent(draft.id)}`}
-                >
-                  Reabrir rascunho
-                </Link>
-              </article>
-            </li>
-          ))}
-        </ul>
-      )}
+              Rascunhos
+            </h2>
+            {drafts.length === 0 ? (
+              <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">
+                Nenhum rascunho salvo.
+              </p>
+            ) : filteredDrafts.length === 0 ? (
+              <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">
+                Nenhum rascunho corresponde aos filtros informados.
+              </p>
+            ) : (
+              <ul aria-label="Rascunhos salvos" className="space-y-3">
+                {filteredDrafts.map((draft) => (
+                  <li
+                    className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
+                    key={draft.id}
+                  >
+                    <article className="flex flex-wrap items-center justify-between gap-4">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-semibold text-[#17233a]">
+                            {formatServicePeriod(draft.startDate, draft.endDate)}
+                          </h3>
+                          <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-semibold text-amber-900">
+                            Rascunho · versão {draft.draftVersion}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-slate-600">
+                          Atualizado em {formatDateTime(draft.updatedAt)}
+                        </p>
+                        {canReadAllDrafts ? (
+                          <p className="mt-1 break-words text-xs text-slate-600">
+                            Responsável: {draft.ownerLabel ?? "Não informado"}
+                          </p>
+                        ) : null}
+                      </div>
+                      <Link
+                        aria-label={`Reabrir rascunho do serviço ${formatServicePeriod(draft.startDate, draft.endDate)}`}
+                        className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#18345d] px-4 py-2 text-sm font-semibold text-[#18345d] hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#356cf0]"
+                        href={`/nova-passagem?draftId=${encodeURIComponent(draft.id)}`}
+                      >
+                        Reabrir rascunho
+                      </Link>
+                    </article>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section
+            aria-labelledby="finalized-list-title"
+            className="space-y-3"
+          >
+            <h2
+              className="text-lg font-bold text-[#17233a]"
+              id="finalized-list-title"
+            >
+              Passagens finalizadas localmente
+            </h2>
+            {finalizedPassages.length === 0 ? (
+              <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">
+                Nenhuma passagem finalizada localmente.
+              </p>
+            ) : filteredFinalizedPassages.length === 0 ? (
+              <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">
+                Nenhuma passagem finalizada corresponde aos filtros informados.
+              </p>
+            ) : (
+              <ul
+                aria-label="Passagens finalizadas localmente"
+                className="space-y-3"
+              >
+                {filteredFinalizedPassages.map((passage) => (
+                  <li
+                    className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
+                    key={passage.id}
+                  >
+                    <article className="flex flex-wrap items-center justify-between gap-4">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-semibold text-[#17233a]">
+                            {formatServicePeriod(
+                              passage.startDate,
+                              passage.endDate,
+                            )}
+                          </h3>
+                          <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-semibold text-emerald-900">
+                            Finalizada · somente leitura
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-slate-600">
+                          Finalizada em {formatDateTime(passage.finalizedAt)}
+                        </p>
+                        <p className="mt-1 break-all font-mono text-xs text-slate-600">
+                          Registro local: {passage.servicePassageId}
+                        </p>
+                        {canReadAllDrafts ? (
+                          <p className="mt-1 break-words text-xs text-slate-600">
+                            Responsável: {passage.ownerLabel ?? "Não informado"}
+                          </p>
+                        ) : null}
+                      </div>
+                      <Link
+                        aria-label={`Consultar passagem finalizada do serviço ${formatServicePeriod(passage.startDate, passage.endDate)}`}
+                        className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#18345d] px-4 py-2 text-sm font-semibold text-[#18345d] hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#356cf0]"
+                        href={`/nova-passagem?draftId=${encodeURIComponent(passage.id)}`}
+                      >
+                        Consultar passagem
+                      </Link>
+                    </article>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      ) : null}
     </main>
   );
 }
 
-async function fetchPassageDraftSummaries() {
-  const response = await fetch("/api/service-passages/drafts", {
+async function fetchPassageHistory() {
+  const response = await fetch("/api/service-passages/history", {
     cache: "no-store",
   });
   const payload: unknown = await response.json();
   if (!response.ok) throw new Error(readError(payload));
-  if (
-    !isRecord(payload) ||
-    !Array.isArray(payload.data) ||
-    !payload.data.every(isServicePassageDraftSummary)
-  ) {
-    throw new Error("A resposta do histórico não corresponde ao formato esperado.");
+  if (!isRecord(payload) || !isRecord(payload.data)) {
+    throw new Error(
+      "A resposta do histórico local não corresponde ao formato esperado.",
+    );
   }
-  return payload.data;
+  const drafts = payload.data.drafts;
+  const finalized = payload.data.finalized;
+  if (
+    !Array.isArray(drafts) ||
+    !drafts.every(isServicePassageDraftSummary) ||
+    !Array.isArray(finalized) ||
+    !finalized.every(isFinalizedServicePassageSummary)
+  ) {
+    throw new Error(
+      "A resposta do histórico local não corresponde ao formato esperado.",
+    );
+  }
+  return { drafts, finalized };
 }
 
 function isServicePassageDraftSummary(
   value: unknown,
 ): value is ServicePassageDraftSummary {
   return (
+    hasSummaryFields(value) &&
+    value.status === "draft" &&
+    value.finalizedAt === null &&
+    value.servicePassageId === null
+  );
+}
+
+function isFinalizedServicePassageSummary(
+  value: unknown,
+): value is FinalizedServicePassageSummary {
+  return (
+    hasSummaryFields(value) &&
+    value.status === "finalized" &&
+    typeof value.finalizedAt === "string" &&
+    typeof value.servicePassageId === "string"
+  );
+}
+
+function hasSummaryFields(
+  value: unknown,
+): value is Record<string, unknown> {
+  return (
     isRecord(value) &&
     typeof value.id === "string" &&
-    value.status === "draft" &&
     typeof value.draftVersion === "number" &&
     typeof value.createdAt === "string" &&
     typeof value.updatedAt === "string" &&
+    (typeof value.finalizedAt === "string" || value.finalizedAt === null) &&
+    (typeof value.servicePassageId === "string" ||
+      value.servicePassageId === null) &&
     (typeof value.startDate === "string" || value.startDate === null) &&
     (typeof value.endDate === "string" || value.endDate === null) &&
     (typeof value.ownerLabel === "string" || value.ownerLabel === null)
@@ -313,7 +428,7 @@ function readError(payload: unknown) {
   if (isRecord(payload) && typeof payload.error === "string") {
     return payload.error;
   }
-  return "Não foi possível consultar os rascunhos salvos.";
+  return "Não foi possível consultar o histórico local.";
 }
 
 function formatServicePeriod(startDate: string | null, endDate: string | null) {

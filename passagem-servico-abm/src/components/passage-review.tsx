@@ -2,33 +2,38 @@
 
 import { useState, type ReactNode } from "react";
 import {
-  noChangeText,
-  occurrenceCategories,
   type ActionsBySector,
   type Occurrence,
+  type OccurrenceDraft,
 } from "@/components/alterations-data-form";
-import type { ValidatedFueling } from "@/components/fueling-data-form";
+import type {
+  FuelingDraft,
+  ValidatedFueling,
+} from "@/components/fueling-data-form";
 import type { GeneralData } from "@/components/general-data-form";
 import type {
   VehicleData,
   VehicleId,
 } from "@/components/vehicle-data-form";
 import {
-  isDateTimeWithinPeriod,
   isValidDateInput,
-  isValidTimeInput,
   parseNonNegativeSafeInteger,
 } from "@/lib/passage/validation";
+import { getPassageFinalizationWarnings } from "@/lib/passage/finalization-validation";
 
 type PassageReviewProps = {
   generalData: GeneralData | null;
   vehicleData: Record<VehicleId, VehicleData>;
   fuelings: ValidatedFueling[];
+  currentFueling: FuelingDraft;
   occurrences: Occurrence[];
+  currentOccurrence: OccurrenceDraft;
   actionsBySector: ActionsBySector;
   onEditStep: (step: number) => void;
   onFinalize: () => void;
   isFinalized: boolean;
+  canFinalize: boolean;
+  isFinalizing: boolean;
 };
 
 const vehicles: {
@@ -116,156 +121,25 @@ export default function PassageReview({
   generalData,
   vehicleData,
   fuelings,
+  currentFueling,
   occurrences,
+  currentOccurrence,
   actionsBySector,
   onEditStep,
   onFinalize,
   isFinalized,
+  canFinalize,
+  isFinalizing,
 }: PassageReviewProps) {
   const [confirmingFinalize, setConfirmingFinalize] = useState(false);
-  const hasOccurrence = occurrences.length > 0;
-  const warnings = vehicles.flatMap(({ id }) => {
-    const vehicle = vehicleData[id];
-    if (vehicle.status === "Baixada") {
-      return vehicle.notes.trim()
-        ? []
-        : [`Informe a justificativa da baixa da viatura ${id}.`];
-    }
-
-    const issues: string[] = [];
-    const initial = parseNonNegativeSafeInteger(vehicle.initialOdometer);
-    const final = parseNonNegativeSafeInteger(vehicle.finalOdometer);
-    if (initial === null) {
-      issues.push(`Confira o hodômetro inicial da viatura ${id}.`);
-    }
-    if (final === null || (initial !== null && final < initial)) {
-      issues.push(`Confira o hodômetro final da viatura ${id}.`);
-    }
-    if (!vehicle.tankLevel) {
-      issues.push(`Informe o nível do tanque da viatura ${id}.`);
-    }
-    return issues;
+  const warnings = getPassageFinalizationWarnings({
+    generalData,
+    vehicleData,
+    fuelings,
+    currentFueling,
+    occurrences,
+    currentOccurrence,
   });
-
-  if (!generalData) {
-    warnings.unshift("Os dados gerais ainda não foram validados.");
-  } else {
-    const validServicePeriod =
-      isValidDateInput(generalData.startDate) &&
-      isValidTimeInput(generalData.startTime) &&
-      isValidDateInput(generalData.endDate) &&
-      isValidTimeInput(generalData.endTime);
-    if (!validServicePeriod) {
-      warnings.unshift("Confira as datas e os horários do serviço.");
-    } else if (
-      generalData.endDate < generalData.startDate ||
-      (generalData.endDate === generalData.startDate &&
-        generalData.endTime < generalData.startTime)
-    ) {
-      warnings.unshift("A data ou horário final não pode anteceder o início.");
-    }
-    if (!generalData.officerName.trim()) {
-      warnings.push("Informe o Oficial de Dia.");
-    }
-    if (!generalData.auxiliaryId || !generalData.driverId) {
-      warnings.push("Selecione Auxiliar e Condutor cadastrados.");
-    }
-  }
-  if (!hasOccurrence) {
-    warnings.push("Registre uma ocorrência ou confirme “Sem alteração”.");
-  }
-  const noChangeOccurrences = occurrences.filter(
-    (occurrence) => occurrence.isNoChange,
-  );
-  const realOccurrences = occurrences.filter(
-    (occurrence) => !occurrence.isNoChange,
-  );
-  if (noChangeOccurrences.length > 0) {
-    if (
-      noChangeOccurrences.length !== 1 ||
-      realOccurrences.length > 0 ||
-      noChangeOccurrences[0].category !== "Sem alteração" ||
-      noChangeOccurrences[0].description !== noChangeText ||
-      Boolean(noChangeOccurrences[0].date) ||
-      Boolean(noChangeOccurrences[0].time)
-    ) {
-      warnings.push("Revise a confirmação exclusiva de “Sem alteração”.");
-    }
-  } else {
-    for (const occurrence of realOccurrences) {
-      if (
-        !occurrenceCategories.some(
-          (category) => category === occurrence.category,
-        ) ||
-        !occurrence.description.trim()
-      ) {
-        warnings.push("Revise a categoria e a descrição das ocorrências.");
-        break;
-      }
-      if (occurrence.date && !isValidDateInput(occurrence.date)) {
-        warnings.push("Informe datas válidas nas ocorrências.");
-        break;
-      }
-      if (occurrence.time && !isValidTimeInput(occurrence.time)) {
-        warnings.push("Informe horários válidos nas ocorrências.");
-        break;
-      }
-    }
-  }
-
-  if (fuelings.length > 0 && generalData) {
-    for (const fueling of fuelings) {
-      const vehicle = vehicleData[fueling.vehicleId];
-      const initial = parseNonNegativeSafeInteger(vehicle.initialOdometer);
-      const final = parseNonNegativeSafeInteger(vehicle.finalOdometer);
-      if (
-        !Number.isSafeInteger(fueling.odometer) ||
-        fueling.odometer < 0 ||
-        !Number.isFinite(fueling.liters) ||
-        fueling.liters < 0 ||
-        !Number.isFinite(fueling.amount) ||
-        fueling.amount < 0 ||
-        !Number.isFinite(fueling.balance) ||
-        fueling.balance < 0
-      ) {
-        warnings.push(
-          `Revise os valores do abastecimento ${fueling.id}.`,
-        );
-        continue;
-      }
-      if (
-        !isValidDateInput(fueling.date) ||
-        !isValidTimeInput(fueling.time)
-      ) {
-        warnings.push(
-          `Revise a data e o horário do abastecimento ${fueling.id}.`,
-        );
-        continue;
-      }
-      if (
-        isValidDateInput(generalData.startDate) &&
-        isValidTimeInput(generalData.startTime) &&
-        isValidDateInput(generalData.endDate) &&
-        isValidTimeInput(generalData.endTime) &&
-        !isDateTimeWithinPeriod(fueling.date, fueling.time, generalData)
-      ) {
-        warnings.push(
-          `O abastecimento ${fueling.id} está fora do período do serviço.`,
-        );
-      }
-      if (
-        initial !== null &&
-        final !== null &&
-        final >= initial &&
-        (fueling.odometer < initial || fueling.odometer > final)
-      ) {
-        warnings.push(
-          `O hodômetro do abastecimento ${fueling.id} está fora do intervalo atual da viatura ${fueling.vehicleId}.`,
-        );
-      }
-    }
-  }
-
   const completed = warnings.length === 0;
   const allActions = Object.entries(actionsBySector).filter(([, value]) =>
     value.trim(),
@@ -287,11 +161,11 @@ export default function PassageReview({
           className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-emerald-950"
           role="status"
         >
-          <h3 className="font-bold">Demonstração concluída</h3>
+          <h3 className="font-bold">Passagem finalizada no ambiente local</h3>
           <p className="mt-1 text-sm leading-6">
-            Esta passagem foi apenas concluída nesta sessão de demonstração.
-            Nenhum dado foi salvo; ao recarregar ou sair, o conteúdo será
-            perdido.
+            O registro completo foi salvo no PostgreSQL local e a edição comum
+            está bloqueada. Isto não é uma finalização institucional. Correções
+            administrativas auditadas ainda não estão disponíveis.
           </p>
         </div>
       ) : null}
@@ -313,8 +187,8 @@ export default function PassageReview({
           <p className="mt-1 text-sm leading-6">
             As etapas obrigatórias foram preenchidas. Revise o resumo abaixo.
             {isFinalized
-              ? " A conclusão demonstrativa não altera o rascunho persistido."
-              : " Use “Salvar rascunho” acima para persistir; ainda não houve finalização oficial."}
+              ? " O rascunho foi convertido em registro completo local."
+              : " Salve o rascunho antes de confirmar a finalização local."}
           </p>
         ) : (
           <ul className="mt-2 list-inside list-disc space-y-1 text-sm">
@@ -513,29 +387,36 @@ export default function PassageReview({
       </ReviewSection>
 
       <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">
-        A conclusão abaixo é apenas demonstrativa. Não equivale a uma
-        finalização oficial, assinatura ou registro de auditoria. Use “Salvar
-        rascunho” acima para persistir o preenchimento.
+        Finalizar grava um registro completo somente no PostgreSQL local e
+        bloqueia a edição comum. Não equivale a uma finalização institucional,
+        assinatura ou publicação. Use apenas dados fictícios.
       </div>
 
       {!isFinalized ? (
         <div className="border-t border-slate-200 pt-5">
           {confirmingFinalize ? (
             <div
-              aria-labelledby="confirm-demo-finalization-title"
+              aria-labelledby="confirm-local-finalization-title"
               className="rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:p-5"
               role="group"
             >
               <h3
                 className="font-bold text-amber-950"
-                id="confirm-demo-finalization-title"
+                id="confirm-local-finalization-title"
               >
-                Confirmar conclusão demonstrativa?
+                Confirmar finalização local?
               </h3>
               <p className="mt-1 text-sm leading-6 text-amber-900">
-                Revise se as informações estão corretas. Esta ação não altera o
-                rascunho persistido e não poderá ser desfeita nesta sessão.
+                Revise todos os dados. Esta ação grava o registro final no
+                banco local e bloqueia novas edições comuns. A correção
+                administrativa ainda não está disponível.
               </p>
+              {!canFinalize ? (
+                <p className="mt-2 text-sm font-semibold text-amber-950">
+                  Salve o rascunho e aguarde a conclusão do salvamento antes de
+                  finalizar.
+                </p>
+              ) : null}
               <div className="mt-4 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                 <button
                   className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b82029]"
@@ -546,22 +427,24 @@ export default function PassageReview({
                 </button>
                 <button
                   className="min-h-11 rounded-xl bg-[#b82029] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#991b23] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b82029]"
-                  disabled={!completed}
+                  disabled={!completed || !canFinalize || isFinalizing}
                   onClick={onFinalize}
                   type="button"
                 >
-                  Confirmar conclusão demonstrativa
+                  {isFinalizing
+                    ? "Finalizando..."
+                    : "Confirmar finalização local"}
                 </button>
               </div>
             </div>
           ) : (
             <button
               className="min-h-11 rounded-xl bg-[#b82029] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#991b23] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b82029] disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
-              disabled={!completed}
+              disabled={!completed || !canFinalize || isFinalizing}
               onClick={() => setConfirmingFinalize(true)}
               type="button"
             >
-              Concluir demonstração
+              Finalizar passagem local
             </button>
           )}
           {!completed ? (

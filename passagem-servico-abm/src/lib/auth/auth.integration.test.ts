@@ -19,6 +19,10 @@ import {
   GET as getServicePassageDraftRoute,
   PUT as updateServicePassageDraftRoute,
 } from "@/app/api/service-passages/drafts/[id]/route";
+import {
+  POST as finalizeServicePassageDraftRoute,
+} from "@/app/api/service-passages/drafts/[id]/finalize/route";
+import { GET as listServicePassageHistoryRoute } from "@/app/api/service-passages/history/route";
 import { closePortalAuthPool, createPortalAuth } from "@/lib/auth/config";
 import { getAuth } from "@/lib/auth";
 import { closePersonnelPool } from "@/lib/personnel/database";
@@ -26,6 +30,7 @@ import {
   getSavedGeneration,
   persistCompletedGenerationJob,
 } from "@/lib/duty-rosters/saved-generations";
+import { listFinalizedServicePassages } from "@/lib/passage/drafts";
 import { makeFictitiousScaleJob } from "@/lib/duty-rosters/test-fixtures";
 import type { SimulationCandidate } from "@/lib/duty-rosters/simulation";
 import { portalPermissions } from "@/lib/auth/permissions";
@@ -53,7 +58,11 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
     await client.query(`CREATE SCHEMA "${schema}"`);
     createdSchema = true;
     await client.query(`SET search_path TO "${schema}", public`);
+    const publicPassageCountBefore = await client.query<{ count: string }>(
+      "SELECT count(*)::text AS count FROM public.service_passages",
+    );
     for (const migration of [
+      "0001_service_passages.sql",
       "0002_shared_personnel.sql",
       "0003_personnel_ranks.sql",
       "0004_experimental_scale_drafts.sql",
@@ -61,6 +70,7 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
       "0006_portal_authentication.sql",
       "0007_experimental_roster_decisions.sql",
       "0008_service_passage_drafts.sql",
+      "0009_service_passage_finalization.sql",
     ]) {
       await client.query(
         await readFile(
@@ -250,6 +260,11 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
       localApiRequest("/api/service-passages/drafts"),
     );
     assert.equal(unauthenticatedDraftList.status, 401);
+    const unauthenticatedPassageHistory =
+      await listServicePassageHistoryRoute(
+        localApiRequest("/api/service-passages/history"),
+      );
+    assert.equal(unauthenticatedPassageHistory.status, 401);
     const unauthenticatedDraftCreate = await createServicePassageDraftRoute(
       localApiRequest("/api/service-passages/drafts", {
         method: "POST",
@@ -529,6 +544,399 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
     };
     assert.equal(recoveredDraftResult.data.draftVersion, 2);
     assert.deepEqual(recoveredDraftResult.data.data, persistedDraftData);
+
+    const partialFinalization = await finalizeServicePassageDraftRoute(
+      localApiRequest(
+        `/api/service-passages/drafts/${viewerDraftId}/finalize`,
+        {
+          method: "POST",
+          headers: viewerHeaders,
+          body: { expectedVersion: 2 },
+        },
+      ),
+      { params: Promise.resolve({ id: viewerDraftId }) },
+    );
+    assert.equal(partialFinalization.status, 400);
+    const partialFinalizationError = (await partialFinalization.json()) as {
+      error: string;
+    };
+    assert.match(partialFinalizationError.error, /ocorrência.*preenchimento/i);
+    const partialPassageCount = await client.query<{ count: string }>(
+      `SELECT count(*)::text AS count
+       FROM service_passages
+       WHERE source_draft_id = $1::uuid`,
+      [viewerDraftId],
+    );
+    assert.equal(partialPassageCount.rows[0].count, "0");
+
+    const finalizablePassageDraftData: ServicePassageDraftData = {
+      ...passageDraftData,
+      alterations: {
+        ...passageDraftData.alterations,
+        current: {
+          category: "",
+          date: "",
+          time: "",
+          description: "",
+        },
+      },
+    };
+    assert.ok(finalizablePassageDraftData.generalData);
+    const invalidFinalizationData: ServicePassageDraftData = {
+      ...finalizablePassageDraftData,
+      generalData: {
+        ...finalizablePassageDraftData.generalData,
+        auxiliaryName: "",
+        driverName: "",
+      },
+      fuelings: {
+        ...finalizablePassageDraftData.fuelings,
+        entries: finalizablePassageDraftData.fuelings.entries.map(
+          (fueling) => ({
+            ...fueling,
+            amount: fueling.amount + 0.001,
+          }),
+        ),
+      },
+    };
+    const invalidDraftResponse = await createServicePassageDraftRoute(
+      localApiRequest("/api/service-passages/drafts", {
+        method: "POST",
+        headers: viewerHeaders,
+        body: {
+          idempotencyKey: randomUUID(),
+          data: invalidFinalizationData,
+        },
+      }),
+    );
+    assert.equal(invalidDraftResponse.status, 201);
+    const invalidDraftBody = (await invalidDraftResponse.json()) as {
+      data: { id: string };
+    };
+    const invalidFinalizationResponse =
+      await finalizeServicePassageDraftRoute(
+        localApiRequest(
+          `/api/service-passages/drafts/${invalidDraftBody.data.id}/finalize`,
+          {
+            method: "POST",
+            headers: viewerHeaders,
+            body: { expectedVersion: 1 },
+          },
+        ),
+        { params: Promise.resolve({ id: invalidDraftBody.data.id }) },
+      );
+    assert.equal(invalidFinalizationResponse.status, 400);
+    const invalidFinalizationBody =
+      (await invalidFinalizationResponse.json()) as { error: string };
+    assert.match(
+      invalidFinalizationBody.error,
+      /Informe os nomes do Auxiliar e do Condutor/,
+    );
+    assert.match(
+      invalidFinalizationBody.error,
+      /valor do abastecimento.*2 casas decimais/,
+    );
+    const invalidFinalizedPassageCount = await client.query<{ count: string }>(
+      `SELECT count(*)::text AS count
+       FROM service_passages
+       WHERE source_draft_id = $1::uuid`,
+      [invalidDraftBody.data.id],
+    );
+    assert.equal(invalidFinalizedPassageCount.rows[0].count, "0");
+
+    const finalizableDraftResponse = await createServicePassageDraftRoute(
+      localApiRequest("/api/service-passages/drafts", {
+        method: "POST",
+        headers: viewerHeaders,
+        body: {
+          idempotencyKey: randomUUID(),
+          data: finalizablePassageDraftData,
+        },
+      }),
+    );
+    assert.equal(finalizableDraftResponse.status, 201);
+    const finalizableDraftBody = (await finalizableDraftResponse.json()) as {
+      data: { id: string; draftVersion: number };
+    };
+    const finalizableDraftId = finalizableDraftBody.data.id;
+    assert.equal(finalizableDraftBody.data.draftVersion, 1);
+
+    const unauthenticatedFinalization =
+      await finalizeServicePassageDraftRoute(
+        localApiRequest(
+          `/api/service-passages/drafts/${finalizableDraftId}/finalize`,
+          {
+            method: "POST",
+            body: { expectedVersion: 1 },
+          },
+        ),
+        { params: Promise.resolve({ id: finalizableDraftId }) },
+      );
+    assert.equal(unauthenticatedFinalization.status, 401);
+
+    const adminCannotFinalizeViewerDraft =
+      await finalizeServicePassageDraftRoute(
+        localApiRequest(
+          `/api/service-passages/drafts/${finalizableDraftId}/finalize`,
+          {
+            method: "POST",
+            headers: adminHeaders,
+            body: { expectedVersion: 1 },
+          },
+        ),
+        { params: Promise.resolve({ id: finalizableDraftId }) },
+      );
+    assert.equal(adminCannotFinalizeViewerDraft.status, 403);
+
+    const finalizationRequests = await Promise.all([
+      finalizeServicePassageDraftRoute(
+        localApiRequest(
+          `/api/service-passages/drafts/${finalizableDraftId}/finalize`,
+          {
+            method: "POST",
+            headers: viewerHeaders,
+            body: { expectedVersion: 1 },
+          },
+        ),
+        { params: Promise.resolve({ id: finalizableDraftId }) },
+      ),
+      finalizeServicePassageDraftRoute(
+        localApiRequest(
+          `/api/service-passages/drafts/${finalizableDraftId}/finalize`,
+          {
+            method: "POST",
+            headers: viewerHeaders,
+            body: { expectedVersion: 1 },
+          },
+        ),
+        { params: Promise.resolve({ id: finalizableDraftId }) },
+      ),
+    ]);
+    assert.deepEqual(
+      finalizationRequests.map(({ status }) => status),
+      [200, 200],
+    );
+    const finalizationResults = await Promise.all(
+      finalizationRequests.map(async (response) =>
+        (await response.json()) as {
+          data: {
+            id: string;
+            status: string;
+            draftVersion: number;
+            servicePassageId: string | null;
+            finalizedAt: string | null;
+          };
+          replayed: boolean;
+        },
+      ),
+    );
+    assert.ok(
+      finalizationResults.every(
+        ({ data }) =>
+          data.status === "finalized" &&
+          data.draftVersion === 2 &&
+          data.servicePassageId &&
+          data.finalizedAt,
+      ),
+    );
+    assert.equal(
+      new Set(finalizationResults.map(({ data }) => data.servicePassageId)).size,
+      1,
+    );
+    assert.deepEqual(
+      finalizationResults.map(({ replayed }) => replayed).sort(),
+      [false, true],
+    );
+    const finalizedPassageId =
+      finalizationResults[0].data.servicePassageId;
+    assert.ok(finalizedPassageId);
+
+    const finalizedHeader = await client.query<{
+      createdBy: string;
+      finalizedBy: string;
+      status: string;
+      officerName: string;
+    }>(
+      `SELECT
+         created_by::text AS "createdBy",
+         finalized_by::text AS "finalizedBy",
+         status,
+         officer_name_snapshot AS "officerName"
+       FROM service_passages
+       WHERE id = $1::uuid AND source_draft_id = $2::uuid`,
+      [finalizedPassageId, finalizableDraftId],
+    );
+    assert.equal(finalizedHeader.rowCount, 1);
+    assert.equal(finalizedHeader.rows[0].createdBy, viewerId);
+    assert.equal(finalizedHeader.rows[0].finalizedBy, viewerId);
+    assert.equal(finalizedHeader.rows[0].status, "finalized");
+    assert.equal(
+      finalizedHeader.rows[0].officerName,
+      "Oficial externo fictício",
+    );
+
+    for (const [table, expected] of [
+      ["service_vehicles", "2"],
+      ["fuelings", "1"],
+      ["occurrences", "1"],
+      ["service_actions", "1"],
+      ["service_passage_personnel_refs", "3"],
+    ] as const) {
+      const tableCountResult: { rows: Array<{ table_count: string }> } =
+        await client.query<{ table_count: string }>(
+          `SELECT count(*)::text AS table_count
+           FROM ${table}
+           WHERE service_passage_id = $1::uuid`,
+          [finalizedPassageId],
+        );
+      assert.equal(tableCountResult.rows[0].table_count, expected, table);
+    }
+
+    const finalizedPersonnelReferences = await client.query<{
+      role: string;
+      personnelId: string;
+      nameSnapshot: string;
+      fullNameSnapshot: string;
+      rankSnapshot: string;
+      categorySnapshot: string;
+    }>(
+      `SELECT
+         role,
+         personnel_id::text AS "personnelId",
+         name_snapshot AS "nameSnapshot",
+         full_name_snapshot AS "fullNameSnapshot",
+         rank_snapshot AS "rankSnapshot",
+         category_snapshot AS "categorySnapshot"
+       FROM service_passage_personnel_refs
+       WHERE service_passage_id = $1::uuid
+       ORDER BY reference_key`,
+      [finalizedPassageId],
+    );
+    assert.deepEqual(
+      finalizedPersonnelReferences.rows.map(({ role }) => role),
+      ["auxiliary", "driver", "fueling_responsible"],
+    );
+    assert.ok(
+      finalizedPersonnelReferences.rows.every(
+        ({ personnelId: referenceId, nameSnapshot, fullNameSnapshot, rankSnapshot, categorySnapshot }) =>
+          referenceId === personnelId &&
+          nameSnapshot === "FICTÍCIO ETAPA14" &&
+          fullNameSnapshot === "Militar fictício de autenticação" &&
+          rankSnapshot === "Cabo" &&
+          categorySnapshot === "enlisted",
+      ),
+    );
+    const finalizedFuelingReceipt = await client.query<{
+      storagePath: string | null;
+      originalName: string | null;
+    }>(
+      `SELECT
+         receipt_storage_path AS "storagePath",
+         receipt_original_name AS "originalName"
+       FROM fuelings
+       WHERE service_passage_id = $1::uuid`,
+      [finalizedPassageId],
+    );
+    assert.equal(finalizedFuelingReceipt.rows[0].storagePath, null);
+    assert.equal(finalizedFuelingReceipt.rows[0].originalName, null);
+
+    const finalizedDraftRead = await getServicePassageDraftRoute(
+      localApiRequest(
+        `/api/service-passages/drafts/${finalizableDraftId}`,
+        { headers: viewerHeaders },
+      ),
+      { params: Promise.resolve({ id: finalizableDraftId }) },
+    );
+    assert.equal(finalizedDraftRead.status, 200);
+    const finalizedDraftResult = (await finalizedDraftRead.json()) as {
+      data: { status: string; draftVersion: number; servicePassageId: string };
+    };
+    assert.equal(finalizedDraftResult.data.status, "finalized");
+    assert.equal(finalizedDraftResult.data.draftVersion, 2);
+    assert.equal(finalizedDraftResult.data.servicePassageId, finalizedPassageId);
+
+    const finalizedDraftUpdate = await updateServicePassageDraftRoute(
+      localApiRequest(
+        `/api/service-passages/drafts/${finalizableDraftId}`,
+        {
+          method: "PUT",
+          headers: viewerHeaders,
+          body: {
+            expectedVersion: 2,
+            data: finalizablePassageDraftData,
+          },
+        },
+      ),
+      { params: Promise.resolve({ id: finalizableDraftId }) },
+    );
+    assert.equal(finalizedDraftUpdate.status, 409);
+
+    const finalizedDraftList = await listServicePassageDraftsRoute(
+      localApiRequest("/api/service-passages/drafts", {
+        headers: viewerHeaders,
+      }),
+    );
+    const finalizedDraftListBody = (await finalizedDraftList.json()) as {
+      data: Array<{ id: string }>;
+    };
+    assert.ok(
+      !finalizedDraftListBody.data.some(
+        ({ id }) => id === finalizableDraftId,
+      ),
+    );
+
+    const viewerPassageHistoryResponse =
+      await listServicePassageHistoryRoute(
+        localApiRequest("/api/service-passages/history", {
+          headers: viewerHeaders,
+        }),
+      );
+    assert.equal(viewerPassageHistoryResponse.status, 200);
+    const viewerPassageHistory = (await viewerPassageHistoryResponse.json()) as {
+      data: {
+        drafts: Array<{ id: string }>;
+        finalized: Array<{ id: string; servicePassageId: string }>;
+      };
+    };
+    assert.deepEqual(
+      viewerPassageHistory.data.finalized.map(({ id }) => id),
+      [finalizableDraftId],
+    );
+    assert.ok(
+      !viewerPassageHistory.data.drafts.some(
+        ({ id }) => id === finalizableDraftId,
+      ),
+    );
+
+    const adminPassageHistoryResponse =
+      await listServicePassageHistoryRoute(
+        localApiRequest("/api/service-passages/history", {
+          headers: adminHeaders,
+        }),
+      );
+    assert.equal(adminPassageHistoryResponse.status, 200);
+    const adminPassageHistory = (await adminPassageHistoryResponse.json()) as {
+      data: { finalized: Array<{ id: string }> };
+    };
+    assert.ok(
+      adminPassageHistory.data.finalized.some(
+        ({ id }) => id === finalizableDraftId,
+      ),
+    );
+
+    const otherOwnerFinalizedPassages = await listFinalizedServicePassages(
+      adminId,
+      false,
+    );
+    assert.deepEqual(otherOwnerFinalizedPassages, []);
+
+    const publicPassageCountAfter = await client.query<{ count: string }>(
+      "SELECT count(*)::text AS count FROM public.service_passages",
+    );
+    assert.equal(
+      publicPassageCountAfter.rows[0].count,
+      publicPassageCountBefore.rows[0].count,
+    );
 
     const deniedAccounts = await listAccountsRoute(
       localApiRequest("/api/admin/accounts", { headers: viewerHeaders }),
@@ -1100,7 +1508,7 @@ function makeServicePassageDraftData(
         status: "Operacional",
         initialOdometer: "1000",
         finalOdometer: "1012",
-        tankLevel: "Meio tanque",
+        tankLevel: "2/4 (meio)",
         notes: "Viatura fictícia em condições de uso.",
       },
       "AR-99": {

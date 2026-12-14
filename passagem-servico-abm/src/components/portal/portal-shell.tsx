@@ -23,7 +23,7 @@ const passageLinks = [
     label: "Histórico",
     href: "/historico",
     available: true,
-    badge: "Rascunhos",
+    badge: "Local",
   },
   { label: "Viaturas", href: "/viaturas", available: false, badge: "Em breve" },
   {

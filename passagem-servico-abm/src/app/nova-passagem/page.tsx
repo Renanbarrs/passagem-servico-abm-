@@ -19,14 +19,16 @@ export default function NewPassagePage() {
             </p>
           </div>
           <span className="rounded-full bg-amber-100 px-3 py-1.5 text-xs font-semibold text-amber-900">
-            Rascunho local
+            Desenvolvimento local
           </span>
         </div>
 
         <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-950 sm:text-sm">
           Use “Salvar rascunho” para persistir os dados no PostgreSQL local.
-          Trabalhe somente com informações fictícias; fotos de comprovantes
-          não são armazenadas e a finalização oficial ainda não está disponível.
+          “Finalizar passagem” grava um registro completo local e bloqueia a
+          edição comum, mas não equivale a uma finalização institucional.
+          Correções administrativas ainda não estão disponíveis. Use somente
+          informações fictícias; fotos de comprovantes não são armazenadas.
         </div>
 
         <Suspense
@@ -43,8 +45,8 @@ export default function NewPassagePage() {
         </Suspense>
 
         <p className="mt-4 px-1 text-center text-xs leading-5 text-slate-500">
-          A conferência é demonstrativa e não finaliza oficialmente o serviço.
-          O salvamento disponível nesta etapa cria somente um rascunho local.
+          A finalização disponível é restrita ao desenvolvimento local. Não
+          publica nem cria registro institucional, e não persiste comprovantes.
         </p>
       </div>
     </PortalShell>

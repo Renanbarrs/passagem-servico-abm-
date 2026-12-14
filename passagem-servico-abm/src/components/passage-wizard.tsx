@@ -34,6 +34,7 @@ import {
   stableStringifyPassageDraftData,
   type ServicePassageDraft,
   type ServicePassageDraftData,
+  type ServicePassageDraftStatus,
   type ServicePassageDraftSummary,
 } from "@/lib/passage/draft-types";
 
@@ -61,6 +62,8 @@ export default function PassageWizard() {
     useState<ServicePassageDraftData>(initialDraftData);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [draftVersion, setDraftVersion] = useState(0);
+  const [draftStatus, setDraftStatus] =
+    useState<ServicePassageDraftStatus>("draft");
   const [creationIdempotencyKey, setCreationIdempotencyKey] = useState<
     string | null
   >(null);
@@ -72,7 +75,7 @@ export default function PassageWizard() {
   const [draftListLoading, setDraftListLoading] = useState(true);
   const [draftListError, setDraftListError] = useState("");
   const [pendingOperation, setPendingOperation] = useState<
-    "loading" | "saving" | null
+    "loading" | "saving" | "finalizing" | null
   >(null);
   const [saveError, setSaveError] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
@@ -85,7 +88,6 @@ export default function PassageWizard() {
   const [pendingOpen, setPendingOpen] = useState<
     { kind: "new" } | { kind: "saved"; id: string } | null
   >(null);
-  const [demoFinalized, setDemoFinalized] = useState(false);
   const currentStep = draftData.currentStep;
   const highestUnlockedStep = draftData.highestUnlockedStep;
   const generalData = draftData.generalData;
@@ -95,7 +97,8 @@ export default function PassageWizard() {
   const actionsBySector = draftData.alterations.actionsBySector;
   const currentDraftDataKey = stableStringifyPassageDraftData(draftData);
   const isDirty = currentDraftDataKey !== savedDataKey;
-  const canSave = !draftId || isDirty;
+  const isFinalized = draftStatus === "finalized";
+  const canSave = !isFinalized && (!draftId || isDirty);
   const requestedDraftLoading = Boolean(
     requestedDraftId &&
       requestedDraftId !== requestedDraftErrorId &&
@@ -248,18 +251,20 @@ export default function PassageWizard() {
     setDraftData(loaded.data);
     setDraftId(loaded.id);
     setDraftVersion(loaded.draftVersion);
+    setDraftStatus(loaded.status);
     setCreationIdempotencyKey(null);
     setSavedDataKey(stableStringifyPassageDraftData(loaded.data));
     setFormRevision((revision) => revision + 1);
-    setDemoFinalized(false);
     setSaveMessage(
-      `Rascunho da versão ${loaded.draftVersion} recuperado do PostgreSQL.`,
+      loaded.status === "finalized"
+        ? `Passagem finalizada no ambiente local · registro ${loaded.servicePassageId}.`
+        : `Rascunho da versão ${loaded.draftVersion} recuperado do PostgreSQL.`,
     );
   }, [
     setCreationIdempotencyKey,
-    setDemoFinalized,
     setDraftData,
     setDraftId,
+    setDraftStatus,
     setDraftVersion,
     setFormRevision,
     setSaveMessage,
@@ -341,10 +346,10 @@ export default function PassageWizard() {
     setDraftData(initialData);
     setDraftId(null);
     setDraftVersion(0);
+    setDraftStatus("draft");
     setCreationIdempotencyKey(null);
     setSavedDataKey(stableStringifyPassageDraftData(initialData));
     setFormRevision((revision) => revision + 1);
-    setDemoFinalized(false);
     setSaveError("");
     setSaveMessage("");
   }
@@ -377,7 +382,7 @@ export default function PassageWizard() {
   }
 
   async function saveDraft() {
-    if (savePending) return;
+    if (savePending || isFinalized) return;
     setPendingOperation("saving");
     setSaveError("");
     setSaveMessage("");
@@ -415,6 +420,7 @@ export default function PassageWizard() {
       const saved = payload.data;
       setDraftId(saved.id);
       setDraftVersion(saved.draftVersion);
+      setDraftStatus(saved.status);
       setCreationIdempotencyKey(null);
       const savedKey = stableStringifyPassageDraftData(saved.data);
       setSavedDataKey(savedKey);
@@ -438,6 +444,65 @@ export default function PassageWizard() {
     }
   }
 
+  async function finalizeDraft() {
+    if (savePending || isFinalized) return;
+    if (!draftId) {
+      setSaveError("Salve o rascunho antes de finalizar a passagem.");
+      return;
+    }
+    if (isDirty) {
+      setSaveError("Salve as alterações pendentes antes de finalizar.");
+      return;
+    }
+
+    setPendingOperation("finalizing");
+    setSaveError("");
+    setSaveMessage("");
+    try {
+      const response = await fetch(
+        `/api/service-passages/drafts/${encodeURIComponent(draftId)}/finalize`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ expectedVersion: draftVersion }),
+        },
+      );
+      const payload: unknown = await response.json();
+      if (!response.ok) throw new Error(readError(payload));
+      if (
+        !isRecord(payload) ||
+        !isServicePassageDraft(payload.data) ||
+        payload.data.status !== "finalized" ||
+        !payload.data.servicePassageId
+      ) {
+        throw new Error("A API não confirmou a finalização local da passagem.");
+      }
+
+      const finalized = payload.data;
+      setDraftStatus(finalized.status);
+      setDraftVersion(finalized.draftVersion);
+      setDraftData(finalized.data);
+      setSavedDataKey(stableStringifyPassageDraftData(finalized.data));
+      setFormRevision((revision) => revision + 1);
+      setSaveMessage(
+        `Registro local finalizado no PostgreSQL · ${finalized.servicePassageId}.`,
+      );
+      router.replace(
+        `/nova-passagem?draftId=${encodeURIComponent(finalized.id)}`,
+        { scroll: false },
+      );
+      void refreshDrafts();
+    } catch (cause) {
+      setSaveError(
+        cause instanceof Error
+          ? cause.message
+          : "Não foi possível finalizar a passagem local.",
+      );
+    } finally {
+      setPendingOperation(null);
+    }
+  }
+
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <section
@@ -447,24 +512,34 @@ export default function PassageWizard() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#356cf0]">
-              Rascunhos persistidos · PostgreSQL local
+              {isFinalized
+                ? "Registro finalizado · PostgreSQL local"
+                : "Rascunhos persistidos · PostgreSQL local"}
             </p>
             <p className="mt-1 text-[11px] leading-5 text-slate-600">
-              Política provisória de desenvolvimento: cada conta edita apenas
-              os próprios rascunhos; o administrador do Portal pode consultar
-              todos. Isso não concede autoridade institucional.
+              Desenvolvimento local: o proprietário finaliza o próprio
+              rascunho; o administrador pode consultar outros, mas não
+              finalizá-los. Nenhuma ação concede autoridade institucional.
             </p>
             <h2
               className="mt-1 text-sm font-bold text-slate-900"
               id="passage-drafts-title"
             >
-              {draftId ? "Passagem em edição" : "Nova passagem de serviço"}
+              {isFinalized
+                ? "Passagem finalizada localmente"
+                : draftId
+                  ? "Passagem em edição"
+                  : "Nova passagem de serviço"}
             </h2>
             <p className="mt-1 text-xs text-slate-600" role="status">
               {savePending
                 ? isLoadingDraft
                   ? "Carregando rascunho..."
-                  : "Salvando rascunho..."
+                  : pendingOperation === "finalizing"
+                    ? "Finalizando passagem local..."
+                    : "Salvando rascunho..."
+                : isFinalized
+                  ? "Registro completo local; edição comum bloqueada."
                 : isDirty
                   ? "Há alterações não salvas."
                   : draftId
@@ -488,7 +563,9 @@ export default function PassageWizard() {
                 ? "Carregando..."
                 : pendingOperation === "saving"
                   ? "Salvando..."
-                  : "Salvar rascunho"}
+                  : isFinalized
+                    ? "Finalizada localmente"
+                    : "Salvar rascunho"}
             </button>
             <button
               className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 disabled:opacity-50"
@@ -601,14 +678,14 @@ export default function PassageWizard() {
       <nav
         aria-label="Etapas da passagem de serviço"
         className="overflow-x-auto overscroll-x-contain border-b border-slate-200 px-4 py-3 sm:px-6"
-        inert={savePending}
+        inert={savePending || isFinalized}
       >
         <ol className="flex min-w-max items-center sm:w-full">
           {steps.map((step, index) => {
             const isCurrent = index === currentStep;
             const isComplete = index < highestUnlockedStep;
             const isAvailable =
-              !demoFinalized && index <= highestUnlockedStep;
+              !isFinalized && index <= highestUnlockedStep;
 
             return (
               <li
@@ -667,7 +744,7 @@ export default function PassageWizard() {
       <div
         aria-busy={savePending}
         className="p-4 sm:p-6 lg:p-7"
-        inert={savePending}
+        inert={savePending || isFinalized}
       >
         <section
           aria-labelledby="general-step-title"
@@ -807,15 +884,21 @@ export default function PassageWizard() {
               Conferência da passagem
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              Revise os dados reunidos antes de uma futura finalização.
+              Revise os dados e finalize somente depois de salvar o rascunho.
             </p>
           </div>
           <PassageReview
             actionsBySector={actionsBySector}
+            canFinalize={
+              Boolean(draftId) && !isDirty && !savePending && !isFinalized
+            }
+            currentFueling={draftData.fuelings.current}
+            currentOccurrence={draftData.alterations.current}
             fuelings={fuelings}
             generalData={highestUnlockedStep >= 1 ? generalData : null}
-            isFinalized={demoFinalized}
-            onFinalize={() => setDemoFinalized(true)}
+            isFinalized={isFinalized}
+            isFinalizing={pendingOperation === "finalizing"}
+            onFinalize={() => void finalizeDraft()}
             occurrences={occurrences}
             onEditStep={(step) =>
               setDraftData((current) => ({ ...current, currentStep: step }))
@@ -869,11 +952,14 @@ function hasServicePassageDraftSummaryFields(
 ): boolean {
   return (
     typeof value.id === "string" &&
-    value.status === "draft" &&
+    (value.status === "draft" || value.status === "finalized") &&
     Number.isInteger(value.draftVersion) &&
     Number(value.draftVersion) >= 1 &&
     typeof value.createdAt === "string" &&
     typeof value.updatedAt === "string" &&
+    (typeof value.finalizedAt === "string" || value.finalizedAt === null) &&
+    (typeof value.servicePassageId === "string" ||
+      value.servicePassageId === null) &&
     (value.startDate === null || typeof value.startDate === "string") &&
     (value.endDate === null || typeof value.endDate === "string") &&
     (value.ownerLabel === null || typeof value.ownerLabel === "string")

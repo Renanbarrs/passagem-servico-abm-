@@ -11,10 +11,10 @@ atual. Esta especificação descreve o comportamento esperado; não significa
 que todas as funcionalidades existam no projeto Next.js.
 
 A aplicação Next.js atualmente tem página inicial, shell de navegação,
-QIS demonstrativo com dados locais e Passagem com cinco etapas e
-persistência explícita de rascunhos no PostgreSQL local. Rascunhos podem
-ser listados, reabertos e atualizados, mas a conferência e a conclusão
-demonstrativa não finalizam oficialmente o serviço. A aplicação também tem
+QIS demonstrativo com dados locais e Passagem com cinco etapas, rascunhos
+persistentes e finalização relacional somente no PostgreSQL local de
+desenvolvimento. A finalização local bloqueia a edição comum, mas não
+finaliza oficialmente o serviço. A aplicação também tem
 calendário e designações manuais locais de Escalas, integração experimental
 do motor com rascunhos, revisão e decisões simuladas persistidas no
 PostgreSQL, além do mural local de Avisos. Cadastro central de militares,
@@ -235,8 +235,9 @@ O fluxo previsto tem cinco etapas:
     opcionais.
 4.  **Alterações e providências:** ocorrências, confirmação de
     `Sem alteração` e campos opcionais por setor fazem parte do rascunho.
-5.  **Conferência:** exibe resumo e pendências. A conclusão continua
-    demonstrativa e não finaliza oficialmente o serviço.
+5.  **Conferência:** exibe resumo e pendências. No desenvolvimento local,
+    o proprietário pode confirmar a finalização e gravar um registro
+    completo relacional; isso não finaliza oficialmente o serviço.
 
 Etapas anteriores já liberadas podem ser abertas sem perder os dados;
 uma etapa futura só é liberada após validação da etapa anterior. Em
@@ -246,8 +247,13 @@ permanecer legível e utilizável por toque e teclado.
 O rascunho pode ser salvo no PostgreSQL local, reaberto e atualizado pela
 conta proprietária; `portal_admin` pode consultar rascunhos alheios, mas
 não editá-los. A política é provisória e restrita ao desenvolvimento. A
-finalização oficial exige decisões de permissão, conferência, validações,
-auditoria e confirmação explícita.
+finalização local revalida os campos no servidor e cria, em uma transação,
+o registro completo e as referências UUID/snapshots. O proprietário não pode
+editar após a conclusão; `portal_admin` não finaliza rascunhos alheios.
+`/historico` também lista passagens finalizadas localmente em seção de
+somente leitura, respeitando o proprietário e a permissão administrativa.
+Correções administrativas auditadas e finalização oficial continuam
+pendentes e exigem decisões institucionais.
 
 ### Dados gerais
 
@@ -288,7 +294,9 @@ auditoria e confirmação explícita.
     opção deve corresponder a um militar registrado, não a texto livre.
 -   Valores numéricos não podem ser negativos. Aceitar vírgula ou ponto
     decimal ao digitar, normalizar antes de armazenar e apresentar
-    formato brasileiro.
+    formato brasileiro. Limitar litros a três casas decimais e valor e
+    saldo a duas; rejeitar precisão excedente, sem arredondamento
+    silencioso.
 -   Hodômetro do abastecimento deve ser coerente com o intervalo da
     viatura quando disponível.
 -   Data e horário do abastecimento devem ser válidos e estar dentro do
@@ -317,16 +325,15 @@ auditoria e confirmação explícita.
     por mouse e teclado. Os campos são incluídos no rascunho local.
 -   A etapa de conferência Next.js mostra dados gerais, viaturas,
     abastecimentos, alterações e providências, com atalhos para voltar
-    às etapas de edição e revalidação das regras obrigatórias. O botão
-    de salvamento persiste o rascunho; a conferência não finaliza o
-    serviço.
--   Quando as validações obrigatórias estão atendidas, a demonstração
-    permite solicitar a conclusão e exige uma segunda confirmação. Após
-    concluir, bloqueia a edição nesta sessão. Essa ação é apenas visual e
-    não altera nem finaliza oficialmente o rascunho persistido.
+    às etapas de edição e revalidação das regras obrigatórias.
+-   Quando as validações obrigatórias estão atendidas, o proprietário pode
+    finalizar o próprio rascunho após confirmação explícita. O servidor
+    revalida o estado persistido, grava as tabelas completas em transação e
+    bloqueia edição comum também após recarregar a página. Isso é somente um
+    estado local de desenvolvimento, sem finalização institucional.
 -   Persistência de rascunhos está implementada no PostgreSQL local;
-    finalização oficial e auditoria de correções administrativas ainda
-    não estão implementadas.
+    finalização local relacional está implementada. Finalização oficial e
+    auditoria de correções administrativas ainda não estão implementadas.
 -   Categorias padrão: `Viaturas`, `Patrimônio`, `Pessoal`,
     `Instalações`, `Instruções e atividades` e `Outros`.
 -   Cada ocorrência real registra categoria, data/horário quando

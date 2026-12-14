@@ -26,12 +26,12 @@ React, TypeScript e Tailwind CSS.
 | Área | Existe hoje | Limite importante |
 |---|---|---|
 | Início e navegação | Página inicial e shell compartilhado responsivo | Não são indicadores operacionais oficiais |
-| Passagem de Serviço | Formulário de cinco etapas; rascunhos persistem no PostgreSQL local e podem ser pesquisados, reabertos e continuados | Política de acesso provisória; sem finalização oficial, comprovantes persistidos ou histórico institucional |
+| Passagem de Serviço | Formulário de cinco etapas; rascunhos persistem e podem ser pesquisados/reabertos; o proprietário também pode finalizá-los como registros locais relacionais | Sem finalização institucional, correções administrativas auditadas, comprovantes privados ou histórico oficial |
 | QIS (`/qis`) | Editor semanal e rascunhos locais; responsável selecionado no cadastro central | Login compartilhado é local; sem PDF assinado integrado ou publicação oficial |
 | Escalas (`/escalas`) | Calendário e designações manuais locais; gerador experimental assíncrono; rascunhos e simulações fictícias persistidos no PostgreSQL local | Revisão exige sessão e permissão; resultados continuam rascunhos, sem publicação, K/B oficial ou histórico de execuções |
 | Avisos (`/avisos`) | Mural local; responsável pela publicação selecionado no cadastro central | Login local; anexos não são enviados nem persistidos; publicação não é oficial |
 | Cadastro compartilhado (`/administracao/militares`) | Administração de militares, habilitações e indisponibilidades com PostgreSQL local | Acesso restrito no servidor a contas com permissão; somente desenvolvimento local |
-| Histórico e relatórios | `/historico` pesquisa e reabre até 100 rascunhos recentes autorizados | Busca limitada aos 100 mais recentes; histórico oficial e relatórios ainda não implementados |
+| Histórico e relatórios | `/historico` pesquisa até 100 rascunhos e 100 finalizados locais autorizados; finalizados abrem somente para consulta | Busca limitada aos 100 mais recentes de cada tipo; histórico oficial e relatórios ainda não implementados |
 
 `localStorage` é usado em demonstrações de QIS, designações manuais de
 Escalas e Avisos. Não é banco compartilhado entre usuários ou dispositivos.
@@ -45,10 +45,26 @@ desenvolvimento local, com persistência parcial de rascunhos; não é MVP
 institucional. Estimativa orientativa: **~40% do escopo funcional total**
 e **<10% de prontidão para produção**. A estimativa considera a cobertura
 dos módulos e requisitos, não linhas de código ou esforço: infraestrutura
-local/cadastro/autenticação estão parcialmente prontos; Passagem tem rascunhos
-e consulta deles, mas não finalização/histórico oficial; Escalas é experimental;
-QIS e Avisos são locais; relatórios, comprovantes privados e controles
-institucionais faltam.
+local/cadastro/autenticação estão parcialmente prontos; Passagem tem rascunhos,
+consulta e finalização persistente somente local, mas não finalização/histórico
+institucional; Escalas é experimental; QIS e Avisos são locais; relatórios,
+comprovantes privados e controles institucionais faltam.
+
+Na Etapa 18, o proprietário pode finalizar o próprio rascunho após
+revalidação no servidor e confirmação explícita. A operação cria em transação
+o registro completo em `service_passages` e tabelas relacionadas, mantém o
+snapshot JSONB, salva referências UUID/snapshots e bloqueia edição comum,
+inclusive após recarregar. Isso continua sendo somente desenvolvimento local,
+sem publicação, alteração de K/B ou autoridade institucional. A migração
+aditiva `0009_service_passage_finalization.sql` foi aplicada ao PostgreSQL
+local `portal_abm_dev`; testes de integração e navegador usaram schemas
+temporários. A aplicação da migração não criou registros no schema público.
+A conferência exige nomes não vazios para Auxiliar e Condutor e rejeita,
+antes da gravação, precisão superior a três casas em litros e duas em valor
+ou saldo, sem arredondamento silencioso.
+O Histórico também lista passagens finalizadas localmente em seção separada,
+com acesso somente para leitura e o mesmo filtro de proprietário/administrador;
+isso não cria histórico oficial.
 
 Antes de mexer numa tela, confirme no código o comportamento atual. Não
 infira que uma rota, componente ou requisito descrito aqui já existe.
@@ -83,8 +99,9 @@ infira que uma rota, componente ou requisito descrito aqui já existe.
   viatura operacional exige hodômetros e nível de tanque; uma baixada
   exige justificativa.
 - Abastecimentos podem ser zero ou muitos. Aceitar vírgula ou ponto
-  decimal e normalizar valores. Proteger comprovantes em armazenamento
-  privado quando houver integração real.
+  decimal e normalizar valores; limitar litros a três casas e valor/saldo
+  a duas, rejeitando precisão excedente. Proteger comprovantes em
+  armazenamento privado quando houver integração real.
 - A Passagem exige ocorrência ou `Sem alteração`, nunca os dois juntos.
   O texto especial exato é `O serviço transcorreu sem alterações`.
 - Após finalização real, edição comum deve ser bloqueada. Correções
@@ -492,13 +509,14 @@ seções das Etapas 14–16.
 
 Há uma migração PostgreSQL inicial em
 `passagem-servico-abm/database/migrations/0001_service_passages.sql`.
-As migrações `0001` a `0008` foram aplicadas no banco local de
+As migrações `0001` a `0009` foram aplicadas no banco local de
 desenvolvimento. A terceira adiciona o catálogo de postos e graduações por
 categoria; a quarta persiste rascunhos experimentais e designações; a quinta
 acrescenta revisão administrativa e auditoria; a sexta cria as tabelas
 Better Auth e a associação de conta a militar; a sétima registra decisões
 experimentais imutáveis sem produzir efeitos oficiais; a oitava persiste
-rascunhos parciais da Passagem em tabelas separadas. O formulário de
+rascunhos parciais da Passagem em tabelas separadas; a nona acrescenta os
+vínculos da finalização relacional local. O formulário de
 habilitações não pede vigência. O Compose local usa uma porta loopback e um
 banco com nome fixo. Ainda não há autenticação institucional, políticas RLS,
 armazenamento de arquivos ou backups configurados.
@@ -521,9 +539,10 @@ O modelo conceitual documentado inclui:
 O que foi implementado na Etapa 10 está descrito em
 `docs/ETAPA_10_CADASTRO_CENTRAL.md`, incluindo os campos globais, os dados
 específicos de Escalas, a consulta de elegibilidade e os comandos locais.
-Os seletores já consultam o cadastro central. A Passagem persiste somente
-rascunhos locais; QIS, Escalas manuais, Abastecimentos e Avisos ainda não
-têm persistência compartilhada. Nenhum desses dados é registro oficial.
+Os seletores já consultam o cadastro central. A Passagem persiste rascunhos
+e passagens finalizadas somente localmente; QIS, Escalas manuais,
+Abastecimentos e Avisos ainda não têm persistência compartilhada. Nenhum
+desses dados é registro oficial.
 
 Antes de qualquer uso real ainda é preciso decidir provedor, identidade
 e perfis, autorização por servidor e RLS, política de retenção,
@@ -536,10 +555,9 @@ representa o esquema completo do Portal.
 1. Manter Docker Desktop e o PostgreSQL local disponíveis; em outro
    computador, seguir os passos de configuração documentados em
    `docs/ETAPA_10_CADASTRO_CENTRAL.md`, sem sobrescrever arquivos existentes.
-2. Definir com o usuário as regras da finalização oficial da Passagem,
-   incluindo validações, bloqueio de edição, correções administrativas,
-   auditoria e permissões. Não implementar publicação institucional antes
-   dessa decisão.
+2. Implementar correções administrativas de passagens finalizadas com
+   justificativa e trilha de auditoria persistente (autor, data/hora, campo,
+   valor anterior e novo), mantendo o fluxo restrito ao desenvolvimento.
 3. Considerar paginação ou filtros no servidor para que o Histórico possa
    localizar rascunhos anteriores aos 100 mais recentes, se esse requisito
    for aprovado.

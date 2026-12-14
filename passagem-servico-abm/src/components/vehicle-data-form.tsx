@@ -2,6 +2,11 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { parseNonNegativeSafeInteger } from "@/lib/passage/validation";
+import {
+  serviceVehicles,
+  serviceVehicleTankLevels,
+  type ServiceVehicleId,
+} from "@/lib/passage/constants";
 
 export type VehicleStatus = "Operacional" | "Baixada";
 
@@ -13,27 +18,9 @@ export type VehicleData = {
   notes: string;
 };
 
-export type VehicleId = "APS-112" | "AR-99";
+export type VehicleId = ServiceVehicleId;
 type VehicleErrors = Partial<Record<keyof VehicleData, string>>;
 type FormErrors = Partial<Record<VehicleId, VehicleErrors>>;
-
-const vehicles: {
-  id: VehicleId;
-  model: string;
-  fuel: string;
-}[] = [
-  { id: "APS-112", model: "Ford Ka", fuel: "Gasolina" },
-  { id: "AR-99", model: "Mitsubishi L200 Triton", fuel: "Diesel S10" },
-];
-
-const tankLevels = [
-  "CHEIO",
-  "↑ 3/4",
-  "3/4",
-  "↓ 3/4",
-  "2/4 (meio)",
-  "1/4",
-] as const;
 
 export const initialVehicleData: Record<VehicleId, VehicleData> = {
   "APS-112": {
@@ -171,7 +158,7 @@ export default function VehicleDataForm({
     event.preventDefault();
 
     const nextErrors: FormErrors = {};
-    for (const vehicle of vehicles) {
+    for (const vehicle of serviceVehicles) {
       const vehicleErrors = validateVehicle(data[vehicle.id]);
       if (Object.keys(vehicleErrors).length > 0) {
         nextErrors[vehicle.id] = vehicleErrors;
@@ -201,7 +188,7 @@ export default function VehicleDataForm({
         Informe e confira os valores manualmente nesta etapa.
       </div>
 
-      {vehicles.map((vehicle) => {
+      {serviceVehicles.map((vehicle) => {
         const value = data[vehicle.id];
         const vehicleErrors = errors[vehicle.id] ?? {};
         const distance = getDistance(value);
@@ -381,7 +368,7 @@ export default function VehicleDataForm({
                   value={value.tankLevel}
                 >
                   <option value="">Selecione o nível</option>
-                  {tankLevels.map((level) => (
+                  {serviceVehicleTankLevels.map((level) => (
                     <option key={level} value={level}>
                       {level}
                     </option>

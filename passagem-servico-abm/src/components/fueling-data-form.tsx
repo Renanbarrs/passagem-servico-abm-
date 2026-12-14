@@ -9,8 +9,10 @@ import {
   isDateTimeWithinPeriod,
   isValidDateInput,
   isValidTimeInput,
+  parseNonNegativeDecimal,
   type ServicePeriod,
 } from "@/lib/passage/validation";
+import { fuelingDecimalPlaces } from "@/lib/passage/constants";
 
 export type FuelingDraft = {
   id: number;
@@ -108,14 +110,6 @@ export function createInitialFuelingData(): FuelingDataDraft {
   };
 }
 
-function parseNonNegativeDecimal(value: string) {
-  const normalized = value.trim().replace(",", ".");
-  if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(normalized)) return null;
-
-  const number = Number(normalized);
-  return Number.isFinite(number) && number >= 0 ? number : null;
-}
-
 function normalizeDecimalInput(value: string) {
   return parseNonNegativeDecimal(value) === null
     ? value
@@ -169,25 +163,34 @@ function validateFueling(
     odometer = Number(fueling.odometer);
   }
 
-  const liters = parseNonNegativeDecimal(fueling.liters);
+  const liters = parseNonNegativeDecimal(
+    fueling.liters,
+    fuelingDecimalPlaces.liters,
+  );
   if (!fueling.liters.trim()) {
     errors.liters = "Informe o volume abastecido.";
   } else if (liters === null) {
-    errors.liters = "Informe um volume numérico não negativo.";
+    errors.liters = `Informe um volume não negativo com até ${fuelingDecimalPlaces.liters} casas decimais.`;
   }
 
-  const amount = parseNonNegativeDecimal(fueling.amount);
+  const amount = parseNonNegativeDecimal(
+    fueling.amount,
+    fuelingDecimalPlaces.amount,
+  );
   if (!fueling.amount.trim()) {
     errors.amount = "Informe o valor do abastecimento.";
   } else if (amount === null) {
-    errors.amount = "Informe um valor numérico não negativo.";
+    errors.amount = `Informe um valor não negativo com até ${fuelingDecimalPlaces.amount} casas decimais.`;
   }
 
-  const balance = parseNonNegativeDecimal(fueling.balance);
+  const balance = parseNonNegativeDecimal(
+    fueling.balance,
+    fuelingDecimalPlaces.balance,
+  );
   if (!fueling.balance.trim()) {
     errors.balance = "Informe o saldo informado.";
   } else if (balance === null) {
-    errors.balance = "Informe um saldo numérico não negativo.";
+    errors.balance = `Informe um saldo não negativo com até ${fuelingDecimalPlaces.balance} casas decimais.`;
   }
 
   if (fueling.vehicleId && odometer !== null) {
@@ -660,8 +663,8 @@ export default function FuelingDataForm({
                     </p>
                   ) : null}
                   <p className="mt-1.5 text-xs leading-5 text-slate-500">
-                    Aceita vírgula ou ponto; padroniza para vírgula ao sair do
-                    campo.
+                    Aceita vírgula ou ponto, até {fuelingDecimalPlaces.liters}{" "}
+                    casas decimais; padroniza para vírgula ao sair do campo.
                   </p>
                 </div>
 
@@ -702,8 +705,8 @@ export default function FuelingDataForm({
                     </p>
                   ) : null}
                   <p className="mt-1.5 text-xs leading-5 text-slate-500">
-                    Aceita vírgula ou ponto; padroniza para vírgula ao sair do
-                    campo.
+                    Aceita vírgula ou ponto, até {fuelingDecimalPlaces.amount}{" "}
+                    casas decimais; padroniza para vírgula ao sair do campo.
                   </p>
                 </div>
 
@@ -746,8 +749,8 @@ export default function FuelingDataForm({
                     </p>
                   ) : null}
                   <p className="mt-1.5 text-xs leading-5 text-slate-500">
-                    Aceita vírgula ou ponto; padroniza para vírgula ao sair do
-                    campo.
+                    Aceita vírgula ou ponto, até {fuelingDecimalPlaces.balance}{" "}
+                    casas decimais; padroniza para vírgula ao sair do campo.
                   </p>
                 </div>
 

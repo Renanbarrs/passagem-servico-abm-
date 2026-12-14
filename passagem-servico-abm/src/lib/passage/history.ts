@@ -1,23 +1,25 @@
 import type { ServicePassageDraftSummary } from "@/lib/passage/draft-types";
 
-export type PassageDraftHistoryFilters = {
+export type PassageHistoryFilters = {
   query: string;
   startDateFrom: string;
   startDateTo: string;
 };
 
-export function hasValidPassageDraftHistoryRange(
+export function hasValidPassageHistoryRange(
   startDateFrom: string,
   startDateTo: string,
 ) {
   return !startDateFrom || !startDateTo || startDateFrom <= startDateTo;
 }
 
-export function filterPassageDrafts(
-  drafts: ServicePassageDraftSummary[],
-  filters: PassageDraftHistoryFilters,
-) {
-  if (!hasValidPassageDraftHistoryRange(filters.startDateFrom, filters.startDateTo)) {
+export function filterPassageHistoryEntries<
+  T extends ServicePassageDraftSummary,
+>(
+  drafts: T[],
+  filters: PassageHistoryFilters,
+): T[] {
+  if (!hasValidPassageHistoryRange(filters.startDateFrom, filters.startDateTo)) {
     return [];
   }
 
@@ -46,13 +48,18 @@ export function filterPassageDrafts(
 
     const searchableFields = [
       draft.id,
-      draft.status,
+      draft.servicePassageId ?? "",
+      draft.status === "finalized"
+        ? "finalizada finalizado finalized"
+        : "rascunho draft",
       String(draft.draftVersion),
       draft.ownerLabel ?? "",
       draft.startDate ?? "",
       draft.endDate ?? "",
+      draft.finalizedAt?.slice(0, 10) ?? "",
       formatDateForSearch(draft.startDate),
       formatDateForSearch(draft.endDate),
+      formatDateForSearch(draft.finalizedAt?.slice(0, 10) ?? null),
     ].map(normalizeSearch);
     return searchableFields.some((field) => {
       if (normalizedQuery.length > 1 && field.includes(normalizedQuery)) {

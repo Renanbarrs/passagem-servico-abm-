@@ -16,7 +16,8 @@ distintas.
 Os seletores de QIS, Passagem, Escalas e Avisos consultam esse cadastro.
 A Passagem já permite salvar e reabrir rascunhos no PostgreSQL local; QIS,
 designações manuais de Escalas e Avisos ainda usam armazenamento local. A
-finalização oficial da Passagem não foi implementada.
+Passagem pode ser finalizada somente como registro local de desenvolvimento;
+isso não é uma finalização institucional.
 
 Escolha Praça ou Oficial para ver os postos e graduações correspondentes.
 As habilitações são selecionadas sem datas no formulário: passam a valer
@@ -223,9 +224,10 @@ Administrador do Portal pode consultar todos, mas não editar rascunhos
 alheios.
 
 Os dados antigos de demonstração/localStorage não são convertidos. Arquivos
-de comprovantes não são enviados nem persistidos. Os registros continuam
-como rascunhos locais: não há finalização oficial, publicação, histórico
-institucional ou efeitos em outros módulos.
+de comprovantes não são enviados nem persistidos. Antes da finalização, os
+dados continuam como rascunhos locais; a finalização de desenvolvimento cria
+um registro relacional local, sem publicação, histórico institucional ou
+efeitos em outros módulos.
 
 O fluxo foi validado no navegador em uma cópia temporária do Portal, em
 `http://127.0.0.1:3001`, ligada por `PGOPTIONS` a um schema fictício isolado.
@@ -260,6 +262,40 @@ editáveis e permite salvar uma nova versão. Cada conta continua editando
 somente os próprios rascunhos; `portal_admin` pode consultar os de outras
 contas, sem editá-los. Isso não cria histórico oficial de serviços
 finalizados nem altera o modelo do banco.
+
+### Finalização local da Passagem (Etapa 18)
+
+O proprietário pode finalizar somente o próprio rascunho depois que o
+servidor revalida os campos e a conferência exige confirmação explícita. A
+finalização grava, em uma transação, o cabeçalho em `service_passages`, as
+viaturas, abastecimentos, ocorrências, providências e referências UUID com
+snapshots em tabelas relacionadas. O rascunho JSONB é mantido, ligado ao
+registro completo e marcado `finalized`; repetição da requisição não cria
+duplicatas. O servidor rejeita a edição comum após a finalização, e a tela
+continua somente para leitura após recarregar.
+A validação exige nomes preenchidos para Auxiliar e Condutor e limita
+litros a três casas decimais e valor/saldo a duas, bloqueando a finalização
+sem arredondar valores silenciosamente.
+O `/historico` lista até 100 registros finalizados locais em seção separada,
+respeitando proprietário e administrador; a consulta abre a passagem somente
+para leitura. Isso não cria histórico oficial.
+
+Essa operação é estritamente de desenvolvimento local, com dados fictícios.
+Não publica nem finaliza oficialmente um serviço, não atualiza K/B e não
+representa autoridade institucional. Fotos de comprovantes não são gravadas.
+Correções administrativas com justificativa e trilha de auditoria ainda não
+estão implementadas. A migração aditiva
+`0009_service_passage_finalization.sql` foi aplicada ao PostgreSQL local de
+desenvolvimento; os registros e contas usados no teste de navegador ficaram
+somente em schema temporário.
+
+Na validação pelo navegador, uma conta fictícia `viewer` finalizou o próprio
+rascunho. Após recarregar, o registro completo e o estado somente para leitura
+foram recuperados; a API rejeitou a edição comum com HTTP 409. Repetir a
+finalização retornou o mesmo registro. Os testes também confirmaram que um
+administrador não finaliza rascunhos alheios, que itens parcialmente
+preenchidos bloqueiam a operação, e que os snapshots/UUIDs foram persistidos.
+O schema temporário foi removido e as contagens do schema público não mudaram.
 
 Consulte [`docs/ETAPA_10_CADASTRO_CENTRAL.md`](../docs/ETAPA_10_CADASTRO_CENTRAL.md)
 para o escopo dos dados globais, dados específicos de Escalas e limites
@@ -317,9 +353,19 @@ persistidos. Uma falha de pesquisa por versão (dígitos confundidos com a
 data) e falsos positivos em buscas por responsável foram corrigidos; os
 testes cobrem `v2`/`versão 2` e termos no mesmo campo.
 
-As migrações e 105 rascunhos, três contas e três militares fictícios
-existiram apenas no schema temporário, que foi removido. As contagens
-públicas permaneceram iguais antes e depois (17 militares; zero contas,
-passagens e rascunhos da Passagem; 3 rascunhos de Escalas, 100 designações
-e 3 eventos). O limite atual de 100 significa que registros anteriores
-exigem paginação ou consulta no servidor em uma etapa futura.
+Os dados de teste — 105 rascunhos, três contas e três militares fictícios —
+existiram somente no schema temporário, que foi removido. Suas contagens
+públicas permaneceram iguais (17 militares; zero contas, passagens e
+rascunhos da Passagem; 3 rascunhos de Escalas, 100 designações e 3 eventos).
+Depois, com autorização, a migração 0009 foi aplicada ao PostgreSQL local
+`portal_abm_dev`; ela alterou o schema, mas não inseriu registros. O limite
+atual de 100 rascunhos permanece.
+
+Validação da Etapa 18 (10/12/2026): lint, TypeScript, 53 testes de domínio,
+4 testes de integração PostgreSQL e build passaram. No navegador, uma conta
+fictícia `viewer` finalizou o próprio rascunho. Após recarregar, o registro
+completo e o estado somente para leitura foram recuperados; a API rejeitou a
+edição comum com HTTP 409, e repetir a finalização retornou o mesmo registro.
+Os testes também confirmaram o bloqueio de itens parcialmente preenchidos,
+autorização do proprietário, snapshots/UUIDs e ausência de comprovantes
+persistidos. Correções administrativas auditadas continuam pendentes.

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { ServicePassageDraftSummary } from "@/lib/passage/draft-types";
 import {
-  filterPassageDrafts,
-  hasValidPassageDraftHistoryRange,
+  filterPassageHistoryEntries,
+  hasValidPassageHistoryRange,
 } from "@/lib/passage/history";
 
 const drafts: ServicePassageDraftSummary[] = [
@@ -13,6 +13,8 @@ const drafts: ServicePassageDraftSummary[] = [
     draftVersion: 42,
     createdAt: "2026-12-10T12:00:00.000Z",
     updatedAt: "2026-12-10T13:00:00.000Z",
+    finalizedAt: null,
+    servicePassageId: null,
     startDate: "2026-12-10",
     endDate: "2026-12-11",
     ownerLabel: "FICTÍCIO Administrador Local (admin@local.test)",
@@ -23,6 +25,8 @@ const drafts: ServicePassageDraftSummary[] = [
     draftVersion: 1,
     createdAt: "2026-12-08T12:00:00.000Z",
     updatedAt: "2026-12-08T13:00:00.000Z",
+    finalizedAt: null,
+    servicePassageId: null,
     startDate: null,
     endDate: null,
     ownerLabel: null,
@@ -31,7 +35,7 @@ const drafts: ServicePassageDraftSummary[] = [
 
 test("busca por texto ignora acentos e encontra data brasileira, responsável, ID e versão", () => {
   assert.deepEqual(
-    filterPassageDrafts(drafts, {
+    filterPassageHistoryEntries(drafts, {
       query: "administrador ficticio",
       startDateFrom: "",
       startDateTo: "",
@@ -39,7 +43,7 @@ test("busca por texto ignora acentos e encontra data brasileira, responsável, I
     [drafts[0].id],
   );
   assert.deepEqual(
-    filterPassageDrafts(drafts, {
+    filterPassageHistoryEntries(drafts, {
       query: "10/12/2026",
       startDateFrom: "",
       startDateTo: "",
@@ -47,7 +51,7 @@ test("busca por texto ignora acentos e encontra data brasileira, responsável, I
     [drafts[0].id],
   );
   assert.deepEqual(
-    filterPassageDrafts(drafts, {
+    filterPassageHistoryEntries(drafts, {
       query: "42",
       startDateFrom: "",
       startDateTo: "",
@@ -55,7 +59,7 @@ test("busca por texto ignora acentos e encontra data brasileira, responsável, I
     [drafts[0].id],
   );
   assert.deepEqual(
-    filterPassageDrafts(drafts, {
+    filterPassageHistoryEntries(drafts, {
       query: "v42",
       startDateFrom: "",
       startDateTo: "",
@@ -67,7 +71,7 @@ test("busca por texto ignora acentos e encontra data brasileira, responsável, I
     { ...drafts[1], startDate: "2026-12-08" },
   ];
   assert.deepEqual(
-    filterPassageDrafts(versionTwoDrafts, {
+    filterPassageHistoryEntries(versionTwoDrafts, {
       query: "versão 2",
       startDateFrom: "",
       startDateTo: "",
@@ -75,7 +79,7 @@ test("busca por texto ignora acentos e encontra data brasileira, responsável, I
     [drafts[0].id],
   );
   assert.deepEqual(
-    filterPassageDrafts(drafts, {
+    filterPassageHistoryEntries(drafts, {
       query: "versão 42",
       startDateFrom: "",
       startDateTo: "",
@@ -83,7 +87,7 @@ test("busca por texto ignora acentos e encontra data brasileira, responsável, I
     [drafts[0].id],
   );
   assert.deepEqual(
-    filterPassageDrafts(drafts, {
+    filterPassageHistoryEntries(drafts, {
       query: "11111111-1111-4111-8111-111111111111",
       startDateFrom: "",
       startDateTo: "",
@@ -94,7 +98,7 @@ test("busca por texto ignora acentos e encontra data brasileira, responsável, I
 
 test("filtra pela data inicial do serviço e inclui limites", () => {
   assert.deepEqual(
-    filterPassageDrafts(drafts, {
+    filterPassageHistoryEntries(drafts, {
       query: "",
       startDateFrom: "2026-12-10",
       startDateTo: "2026-12-10",
@@ -118,7 +122,7 @@ test("mantém os termos da busca no mesmo campo para evitar falsos positivos", (
   ];
 
   assert.deepEqual(
-    filterPassageDrafts(ownerDrafts, {
+    filterPassageHistoryEntries(ownerDrafts, {
       query: "FICTÍCIO Usuário B",
       startDateFrom: "",
       startDateTo: "",
@@ -134,7 +138,7 @@ test("busca número de versão sem confundi-lo com dígitos de datas ou UUIDs", 
   ];
 
   assert.deepEqual(
-    filterPassageDrafts(versionTwoDrafts, {
+    filterPassageHistoryEntries(versionTwoDrafts, {
       query: "2",
       startDateFrom: "",
       startDateTo: "",
@@ -145,11 +149,11 @@ test("busca número de versão sem confundi-lo com dígitos de datas ou UUIDs", 
 
 test("rejeita intervalo invertido e mantém rascunhos sem data quando não há filtro", () => {
   assert.equal(
-    hasValidPassageDraftHistoryRange("2026-12-11", "2026-12-10"),
+    hasValidPassageHistoryRange("2026-12-11", "2026-12-10"),
     false,
   );
   assert.deepEqual(
-    filterPassageDrafts(drafts, {
+    filterPassageHistoryEntries(drafts, {
       query: "",
       startDateFrom: "2026-12-11",
       startDateTo: "2026-12-10",
@@ -157,11 +161,39 @@ test("rejeita intervalo invertido e mantém rascunhos sem data quando não há f
     [],
   );
   assert.deepEqual(
-    filterPassageDrafts(drafts, {
+    filterPassageHistoryEntries(drafts, {
       query: "",
       startDateFrom: "",
       startDateTo: "",
     }).map(({ id }) => id),
     drafts.map(({ id }) => id),
   );
+});
+
+test("filtra registros finalizados por data, situação e identificador local", () => {
+  const finalized: ServicePassageDraftSummary = {
+    ...drafts[0],
+    id: "44444444-4444-4444-8444-444444444444",
+    status: "finalized",
+    draftVersion: 2,
+    finalizedAt: "2026-12-10T12:15:00.000Z",
+    servicePassageId: "55555555-5555-4555-8555-555555555555",
+    startDate: "2026-12-08",
+  };
+
+  for (const query of [
+    "10/12/2026",
+    "finalizada",
+    "55555555-5555-4555",
+  ]) {
+    assert.deepEqual(
+      filterPassageHistoryEntries([finalized], {
+        query,
+        startDateFrom: "",
+        startDateTo: "",
+      }).map(({ id }) => id),
+      [finalized.id],
+      query,
+    );
+  }
 });

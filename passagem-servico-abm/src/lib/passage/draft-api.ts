@@ -1,6 +1,8 @@
 import { apiErrorResponse } from "@/lib/personnel/api";
 import {
   ServicePassageDraftForbiddenError,
+  ServicePassageDraftFinalizationConflictError,
+  ServicePassageDraftFinalizedError,
   ServicePassageDraftIdempotencyConflictError,
   ServicePassageDraftNotFoundError,
   ServicePassageDraftVersionConflictError,
@@ -15,6 +17,8 @@ export function passageDraftErrorResponse(error: unknown) {
   }
   if (
     error instanceof ServicePassageDraftVersionConflictError ||
+    error instanceof ServicePassageDraftFinalizedError ||
+    error instanceof ServicePassageDraftFinalizationConflictError ||
     error instanceof ServicePassageDraftIdempotencyConflictError
   ) {
     return Response.json({ error: error.message }, { status: 409 });

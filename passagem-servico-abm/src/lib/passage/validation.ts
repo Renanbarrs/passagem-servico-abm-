@@ -22,6 +22,35 @@ export function isValidTimeInput(value: string) {
   return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
 }
 
+export function parseNonNegativeDecimal(
+  value: string,
+  maximumDecimalPlaces?: number,
+) {
+  const normalized = value.trim().replace(",", ".");
+  if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(normalized)) return null;
+
+  const decimalPlaces = normalized.split(".")[1]?.length ?? 0;
+  if (
+    maximumDecimalPlaces !== undefined &&
+    decimalPlaces > maximumDecimalPlaces
+  ) {
+    return null;
+  }
+
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+}
+
+export function hasAtMostDecimalPlaces(
+  value: number,
+  maximumDecimalPlaces: number,
+) {
+  return (
+    Number.isFinite(value) &&
+    Number(value.toFixed(maximumDecimalPlaces)) === value
+  );
+}
+
 export function isDateTimeWithinPeriod(
   date: string,
   time: string,

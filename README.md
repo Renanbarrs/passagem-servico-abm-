@@ -19,7 +19,7 @@ Como orientação (não uma métrica de linhas de código), estimo cerca de
 | Frente | Situação aproximada |
 |---|---|
 | Navegação, autenticação local e cadastro central | ~70% |
-| Passagem de Serviço | ~50% — formulário, rascunhos persistentes e consulta pesquisável; sem finalização oficial ou relatórios |
+| Passagem de Serviço | ~50% — formulário, rascunhos, histórico pesquisável e finalização persistente local; sem finalização oficial, correções auditadas ou relatórios |
 | Escalas | ~60% — motor integrado experimentalmente; sem publicação nem K/B oficial |
 | QIS | ~30% — edição e versões demonstrativas no navegador |
 | Avisos e Determinações | ~30% — mural demonstrativo no navegador |
@@ -60,33 +60,42 @@ A rota `Nova passagem` mantém as etapas `Dados gerais`, `Viaturas`,
 validadas no navegador e a API também valida a estrutura do rascunho. A
 etapa Alterações aceita ocorrências nas categorias padrão ou a
 confirmação exclusiva `O serviço transcorreu sem alterações`. Providências
-por Frota, Patrimônio e Pessoal também podem ser registradas. A
-conferência apresenta um resumo, permite voltar para edição e concluir
-somente a demonstração local. O botão **Salvar rascunho** persiste o estado
-parcial das cinco etapas no PostgreSQL local; a lista permite reabrir e
-continuar um rascunho. Datas e horários são verificados; abastecimentos devem
-ocorrer dentro do período da passagem, e seus hodômetros são conferidos
-novamente caso os dados da viatura mudem. A seção de providências começa
-minimizada e abre ao clicar no cabeçalho. A conferência revalida as
-pendências e permite concluir uma demonstração após confirmação
-explícita, sem finalização oficial. Cada conta edita apenas os próprios
-rascunhos; `portal_admin` pode consultar todos, conforme política
-provisória validada no servidor. Os dados legados de `localStorage` não são
-convertidos e a seleção de comprovante continua demonstrativa: o arquivo
-não é enviado nem armazenado.
+por Frota, Patrimônio e Pessoal também podem ser registradas. O botão
+**Salvar rascunho** persiste o estado parcial das cinco etapas no PostgreSQL
+local; a lista permite reabrir e continuar um rascunho. A conferência
+revalida no navegador e no servidor os dados gerais, viaturas,
+abastecimentos, ocorrências e providências. O proprietário pode finalizar
+o próprio rascunho após confirmação explícita; uma transação cria o registro
+completo em `service_passages` e tabelas relacionadas, registra autor/data e
+marca o rascunho como finalizado. A operação é idempotente e a edição comum
+fica bloqueada, inclusive após recarregar a página. Este estado existe
+somente no desenvolvimento local; não é finalização, publicação ou
+autoridade institucional. Cada conta edita e finaliza somente os próprios
+rascunhos; `portal_admin` pode consultar todos, mas não finaliza os de
+terceiros. Correções administrativas auditadas ainda não estão disponíveis.
+Os dados legados de `localStorage` não são convertidos e comprovantes não
+são enviados nem armazenados.
 
-A rota `/historico` pesquisa os rascunhos permitidos para a conta por texto
-(data, responsável, identificador e versão, identificada por `v2` ou
-`versão 2`) e pelo intervalo da data inicial do serviço. Ela lista até 100
-rascunhos recentes e reabre o formulário pelo identificador persistido. Essa
-consulta continua sendo um histórico de rascunhos locais, não um histórico
-oficial de serviços finalizados.
+A rota `/historico` pesquisa rascunhos e registros finalizados locais
+permitidos para a conta por texto (data, responsável, identificador e
+versão, identificada por `v2` ou `versão 2`) e pelo intervalo da data
+inicial do serviço. Ela lista até 100 itens recentes de cada tipo. Rascunhos
+podem ser reabertos para edição; finalizados abrem somente para consulta.
+Esse histórico continua local e não é um histórico oficial de serviços.
 
 A Etapa 17B foi validada no navegador com administrador e duas contas
 fictícias, usando um schema temporário. A autorização entre contas, a
 reabertura, a persistência após recarga e o limite de 100 registros foram
 confirmados; os dados públicos do PostgreSQL permaneceram inalterados.
 Consulte `docs/ESTADO_ATUAL_E_CONTINUIDADE.md` para o relatório detalhado.
+
+A Etapa 18 acrescenta finalização persistente somente no desenvolvimento
+local: o proprietário finaliza o próprio rascunho após validação do servidor,
+o registro completo é criado em transação e a edição comum fica bloqueada
+após recarga. Isso não finaliza oficialmente o serviço; correções
+administrativas auditadas ainda estão pendentes. A migração 0009 foi
+aplicada ao PostgreSQL local de desenvolvimento; não foram inseridos
+registros no schema público.
 
 A rota `Escalas de Serviço` oferece calendário mensal, consulta por data e
 cadastro manual demonstrativo de Oficial de Dia, Auxiliar de Dia,
@@ -126,7 +135,7 @@ designações ao calendário. Falhas temporárias de acompanhamento permitem
 novas tentativas automáticas e retomada manual da mesma tarefa.
 
 O motor tem suíte Python própria e deve usar Python >=3.10 e <3.15 em
-ambiente virtual separado. Em 10/12/2026, lint, TypeScript, 43 testes de
+ambiente virtual separado. Em 10/12/2026, lint, TypeScript, 53 testes de
 domínio, 4 testes de integração PostgreSQL, build com Next.js 16.5.1 e
 `npm audit` passaram. Em Python 3.14.10 passaram 50 testes do motor, 67 da
 PoC e 27 do adaptador; um teste do adaptador reportou aviso numérico do
@@ -151,16 +160,20 @@ Os documentos históricos citam os protótipos HTML `v0.8` e `v0.6` como
 referências visual e funcional, mas esses arquivos não estão presentes
 neste checkout. QIS, Avisos e
 designações manuais de Escalas continuam no armazenamento local do
-navegador. A Passagem persiste somente rascunhos locais; Escalas persiste
-rascunhos e decisões experimentais. Nada disso equivale a publicação ou
-registro institucional. Better Auth e PostgreSQL estão configurados apenas
-para desenvolvimento; os perfis `portal_admin`, `scale_manager` e `viewer`
-são provisórios, não os perfis institucionais previstos. O histórico da
-Passagem cobre somente rascunhos salvos; o histórico oficial de serviços
-finalizados ainda não existe.
+navegador. A Passagem persiste rascunhos e registros finalizados somente no
+ambiente local; Escalas persiste rascunhos e decisões experimentais. Nada
+disso equivale a publicação ou registro institucional. Better Auth e
+PostgreSQL estão configurados apenas para desenvolvimento; os perfis
+`portal_admin`, `scale_manager` e `viewer` são provisórios, não os perfis
+institucionais previstos. O Histórico da Passagem lista rascunhos e
+passagens finalizadas somente no ambiente local; o histórico oficial de
+serviços finalizados ainda não existe.
 
-As migrações `0001`–`0008` foram aplicadas ao PostgreSQL local
-`portal_abm_dev`. A migração 0008 guarda rascunhos parciais em
+As migrações `0001`–`0009` foram aplicadas ao PostgreSQL local
+`portal_abm_dev`. A migração 0009 acrescenta finalização relacional somente
+local; os testes de integração também aplicam as migrações em schemas
+temporários fictícios.
+A migração 0008 guarda rascunhos parciais em
 `service_passage_drafts`, separado das tabelas de passagens completas; o
 schema público continua sem passagens, rascunhos de Passagem, contas ou
 sessões. A autenticação, os dados e as permissões não estão aprovados para

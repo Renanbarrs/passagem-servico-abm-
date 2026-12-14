@@ -110,16 +110,22 @@ passam.
 -   **Demonstração local atual:** a etapa Alterações aceita ocorrências
     com as categorias padrão e a confirmação exclusiva de `Sem
     alteração`, além de campos opcionais de providências para Frota,
-    Patrimônio e Pessoal. A conferência exibe o resumo e destaca pendências;
-    a conclusão demonstrativa não finaliza oficialmente o serviço.
+    Patrimônio e Pessoal. A conferência exibe o resumo e destaca pendências.
 -   **Persistência de rascunhos (Etapa 16):** o formulário completo pode
     salvar estado parcial no PostgreSQL local, listar, reabrir e continuar
     um rascunho. A gravação conserva UUIDs e snapshots do cadastro central
     e usa controle de versão/idempotência. Isso não finaliza nem publica a
     passagem.
--   Próximo: criar histórico pesquisável dos rascunhos autorizados e
-    especificar com o usuário as regras da futura finalização oficial,
-    correção administrativa, auditoria e recuperação.
+-   **Finalização local (Etapa 18):** o proprietário finaliza o próprio
+    rascunho após validação no servidor e confirmação explícita. O sistema
+    grava o registro completo relacional em uma transação, liga-o ao snapshot
+    JSONB e bloqueia edição comum. A migração aditiva 0009 foi aplicada ao
+    PostgreSQL local de desenvolvimento; nenhum registro foi criado no schema
+    público. `/historico` também lista os registros finalizados locais em
+    modo somente leitura. Isso não finaliza oficialmente o serviço.
+-   Próximo: especificar e implementar correção administrativa com
+    justificativa e trilha persistente de auditoria; manter a finalização
+    institucional bloqueada até as decisões e autorizações correspondentes.
 -   Manter a seção MOP independente e provisória, sem inventar sua
     finalidade.
 -   Preservar as regras de viaturas, abastecimentos, decimais,
@@ -129,20 +135,20 @@ passam.
 
 ## Etapa 6 --- Decidir e testar persistência
 
--   **Concluída para rascunhos locais na Etapa 16:** as migrações 0001–0008
-    estão aplicadas no PostgreSQL local. A migração aditiva 0008 separa
+-   **Concluída para rascunhos e finalização local:** as migrações 0001–0009
+    estão aplicadas no PostgreSQL local de desenvolvimento. A migração 0008 separa
     `service_passage_drafts` dos registros completos de `service_passages`.
 -   Testes em schema PostgreSQL isolado cobrem criação, recuperação,
     atualização, permissões, vínculos UUID, idempotência e conflitos de
     versão/concorrência. O navegador validou reabertura e gravação de uma
     nova versão com dados fictícios.
--   Permanecem pendentes a finalização oficial, armazenamento privado de
-    comprovantes, histórico/relatórios institucionais, auditoria de correção,
-    backup/restauração e autorização institucional. Não configurar provedor
-    externo sem decisão do usuário.
+-   Permanecem pendentes a finalização oficial, correções administrativas
+    com auditoria, armazenamento privado de comprovantes,
+    histórico/relatórios institucionais, backup/restauração e autorização
+    institucional. Não configurar provedor externo sem decisão do usuário.
 
 **Pronto para esta etapa:** um rascunho fictício pode ser salvo,
-recuperado e atualizado no PostgreSQL local com autorização no servidor;
+recuperado, atualizado e finalizado localmente com autorização no servidor;
 isso não equivale a uma passagem oficial.
 
 ## Etapa 7 --- Histórico, relatórios e auditoria

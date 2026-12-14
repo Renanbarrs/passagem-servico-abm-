@@ -20,15 +20,25 @@ export type ServicePassageDraftData = {
   alterations: AlterationsDraftData;
 };
 
+export type ServicePassageDraftStatus = "draft" | "finalized";
+
 export type ServicePassageDraftSummary = {
   id: string;
-  status: "draft";
+  status: ServicePassageDraftStatus;
   draftVersion: number;
   createdAt: string;
   updatedAt: string;
+  finalizedAt: string | null;
+  servicePassageId: string | null;
   startDate: string | null;
   endDate: string | null;
   ownerLabel: string | null;
+};
+
+export type FinalizedServicePassageSummary = ServicePassageDraftSummary & {
+  status: "finalized";
+  finalizedAt: string;
+  servicePassageId: string;
 };
 
 export type ServicePassageDraft = ServicePassageDraftSummary & {

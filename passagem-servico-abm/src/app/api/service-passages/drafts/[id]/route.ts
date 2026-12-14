@@ -3,6 +3,7 @@ import { requirePortalPermission } from "@/lib/auth/guard";
 import {
   getServicePassageDraft,
   ServicePassageDraftForbiddenError,
+  ServicePassageDraftFinalizedError,
   ServicePassageDraftNotFoundError,
   ServicePassageDraftVersionConflictError,
   updateServicePassageDraft,
@@ -80,6 +81,7 @@ export async function PUT(request: Request, context: RouteContext) {
     if (
       error instanceof ServicePassageDraftForbiddenError ||
       error instanceof ServicePassageDraftNotFoundError ||
+      error instanceof ServicePassageDraftFinalizedError ||
       error instanceof ServicePassageDraftVersionConflictError
     ) {
       return passageDraftErrorResponse(error);

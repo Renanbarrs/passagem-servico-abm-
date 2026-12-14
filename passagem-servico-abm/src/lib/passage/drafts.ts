@@ -14,12 +14,18 @@ import {
   collectPassageDraftPersonnelReferences,
   parseServicePassageDraftData,
 } from "@/lib/passage/draft-validation";
+import { getPassageFinalizationWarnings } from "@/lib/passage/finalization-validation";
+import {
+  serviceVehicles,
+} from "@/lib/passage/constants";
 import type {
+  FinalizedServicePassageSummary,
   ServicePassageDraft,
   ServicePassageDraftData,
   ServicePassageDraftSummary,
 } from "@/lib/passage/draft-types";
 import { stableStringifyPassageDraftData } from "@/lib/passage/draft-types";
+import { parseNonNegativeSafeInteger } from "@/lib/passage/validation";
 
 const draftSummarySelect = `
   SELECT
@@ -28,11 +34,14 @@ const draftSummarySelect = `
     d.draft_version AS "draftVersion",
     d.created_at AS "createdAt",
     d.updated_at AS "updatedAt",
+    d.finalized_at AS "finalizedAt",
+    sp.id AS "servicePassageId",
     NULLIF(d.data #>> '{generalData,startDate}', '') AS "startDate",
     NULLIF(d.data #>> '{generalData,endDate}', '') AS "endDate",
     u.name || ' (' || u.email || ')' AS "ownerLabel"
   FROM service_passage_drafts d
   JOIN portal_auth_users u ON u.id = d.created_by
+  LEFT JOIN service_passages sp ON sp.source_draft_id = d.id
 `;
 
 type IdempotencyRow = QueryResultRow & {
@@ -47,6 +56,8 @@ const draftDetailSelect = `
     d.draft_version AS "draftVersion",
     d.created_at AS "createdAt",
     d.updated_at AS "updatedAt",
+    d.finalized_at AS "finalizedAt",
+    sp.id AS "servicePassageId",
     NULLIF(d.data #>> '{generalData,startDate}', '') AS "startDate",
     NULLIF(d.data #>> '{generalData,endDate}', '') AS "endDate",
     u.name || ' (' || u.email || ')' AS "ownerLabel",
@@ -54,6 +65,7 @@ const draftDetailSelect = `
     d.data
   FROM service_passage_drafts d
   JOIN portal_auth_users u ON u.id = d.created_by
+  LEFT JOIN service_passages sp ON sp.source_draft_id = d.id
 `;
 
 export class ServicePassageDraftNotFoundError extends Error {
@@ -79,6 +91,22 @@ export class ServicePassageDraftVersionConflictError extends Error {
   }
 }
 
+export class ServicePassageDraftFinalizedError extends Error {
+  constructor() {
+    super("Esta passagem já foi finalizada e não aceita edição comum.");
+    this.name = "ServicePassageDraftFinalizedError";
+  }
+}
+
+export class ServicePassageDraftFinalizationConflictError extends Error {
+  constructor() {
+    super(
+      "Este rascunho já foi finalizado em outra operação. Recarregue o registro antes de continuar.",
+    );
+    this.name = "ServicePassageDraftFinalizationConflictError";
+  }
+}
+
 export class ServicePassageDraftIdempotencyConflictError extends Error {
   constructor() {
     super(
@@ -99,6 +127,11 @@ export type UpdateServicePassageDraftResult = {
   replayed: boolean;
 };
 
+export type FinalizeServicePassageDraftResult = {
+  draft: ServicePassageDraft;
+  replayed: boolean;
+};
+
 export async function listServicePassageDrafts(
   actorId: string,
   canReadAll: boolean,
@@ -108,12 +141,35 @@ export async function listServicePassageDrafts(
   try {
     const result = await pool.query<DraftRow>(
       `${draftSummarySelect}
-       WHERE $1::boolean OR d.created_by = $2::uuid
+       WHERE d.status = 'draft'
+         AND ($1::boolean OR d.created_by = $2::uuid)
        ORDER BY d.updated_at DESC, d.id
        LIMIT 100`,
       [canReadAll, actorId],
     );
     return result.rows.map(toSummary);
+  } catch (error) {
+    throwDatabaseError(error);
+  }
+}
+
+export async function listFinalizedServicePassages(
+  actorId: string,
+  canReadAll: boolean,
+): Promise<FinalizedServicePassageSummary[]> {
+  if (!isUuid(actorId)) throw new ServicePassageDraftForbiddenError();
+  const pool = getPersonnelPool();
+  try {
+    const result = await pool.query<DraftSummaryRow>(
+      `${draftSummarySelect}
+       WHERE d.status = 'finalized'
+         AND sp.id IS NOT NULL
+         AND ($1::boolean OR d.created_by = $2::uuid)
+       ORDER BY d.finalized_at DESC, d.id
+       LIMIT 100`,
+      [canReadAll, actorId],
+    );
+    return result.rows.map(toFinalizedSummary);
   } catch (error) {
     throwDatabaseError(error);
   }
@@ -239,7 +295,7 @@ export async function updateServicePassageDraft(input: {
     const current = await client.query<{
       createdBy: string;
       draftVersion: number;
-      status: "draft";
+      status: "draft" | "finalized";
     }>(
       `SELECT
          created_by AS "createdBy",
@@ -254,10 +310,10 @@ export async function updateServicePassageDraft(input: {
     if (current.rows[0].createdBy !== input.actorId) {
       throw new ServicePassageDraftForbiddenError();
     }
-    if (
-      current.rows[0].status !== "draft" ||
-      current.rows[0].draftVersion !== input.expectedVersion
-    ) {
+    if (current.rows[0].status === "finalized") {
+      throw new ServicePassageDraftFinalizedError();
+    }
+    if (current.rows[0].draftVersion !== input.expectedVersion) {
       throw new ServicePassageDraftVersionConflictError();
     }
 
@@ -277,6 +333,116 @@ export async function updateServicePassageDraft(input: {
     }
     await replacePersonnelReferences(client, input.id, data);
     const draft = await selectDraft(client, input.id);
+    await client.query("COMMIT");
+    transactionStarted = false;
+    return { draft, replayed: false };
+  } catch (error) {
+    await rollback(client, transactionStarted);
+    throwDatabaseError(error);
+  } finally {
+    client.release();
+  }
+}
+
+export async function finalizeServicePassageDraft(input: {
+  id: string;
+  actorId: string;
+  expectedVersion: number;
+}): Promise<FinalizeServicePassageDraftResult> {
+  if (!isUuid(input.id)) throw new ServicePassageDraftNotFoundError();
+  if (!isUuid(input.actorId)) throw new ServicePassageDraftForbiddenError();
+  if (!Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1) {
+    throw new InputValidationError("A versão esperada do rascunho é inválida.");
+  }
+
+  const pool = getPersonnelPool();
+  const client = await connectClient(pool);
+  let transactionStarted = false;
+
+  try {
+    await client.query("BEGIN");
+    transactionStarted = true;
+    const current = await client.query<{
+      createdBy: string;
+      draftVersion: number;
+      status: "draft" | "finalized";
+      data: unknown;
+    }>(
+      `SELECT
+         created_by AS "createdBy",
+         draft_version AS "draftVersion",
+         status,
+         data
+       FROM service_passage_drafts
+       WHERE id = $1::uuid
+       FOR UPDATE`,
+      [input.id],
+    );
+    if (current.rowCount !== 1) throw new ServicePassageDraftNotFoundError();
+    const row = current.rows[0];
+    if (row.createdBy !== input.actorId) {
+      throw new ServicePassageDraftForbiddenError();
+    }
+
+    if (row.status === "finalized") {
+      if (row.draftVersion !== input.expectedVersion + 1) {
+        throw new ServicePassageDraftFinalizationConflictError();
+      }
+      const replayedDraft = await selectDraft(client, input.id);
+      if (!replayedDraft.servicePassageId) {
+        throw new DatabaseUnavailableError();
+      }
+      await client.query("COMMIT");
+      transactionStarted = false;
+      return { draft: replayedDraft, replayed: true };
+    }
+    if (row.draftVersion !== input.expectedVersion) {
+      throw new ServicePassageDraftVersionConflictError();
+    }
+
+    const data = parseServicePassageDraftData(row.data);
+    const warnings = getPassageFinalizationWarnings({
+      generalData: data.generalData,
+      vehicleData: data.vehicleData,
+      fuelings: data.fuelings.entries,
+      currentFueling: data.fuelings.current,
+      occurrences: data.alterations.occurrences,
+      currentOccurrence: data.alterations.current,
+    });
+    if (warnings.length > 0) {
+      throw new InputValidationError(
+        `Não é possível finalizar a passagem. ${warnings.join(" ")}`,
+      );
+    }
+
+    const passageId = await insertFinalizedPassage(
+      client,
+      input.id,
+      input.actorId,
+      row.createdBy,
+      data,
+    );
+    const updated = await client.query(
+      `UPDATE service_passage_drafts
+       SET status = 'finalized',
+           finalized_at = now(),
+           finalized_by = $3::uuid,
+           draft_version = draft_version + 1,
+           updated_by = $3::uuid,
+           updated_at = now()
+       WHERE id = $1::uuid
+         AND draft_version = $2
+         AND status = 'draft'`,
+      [input.id, input.expectedVersion, input.actorId],
+    );
+    if (updated.rowCount !== 1) {
+      throw new ServicePassageDraftVersionConflictError();
+    }
+
+    const draft = await selectDraft(client, input.id);
+    if (draft.servicePassageId !== passageId) {
+      throw new DatabaseUnavailableError();
+    }
     await client.query("COMMIT");
     transactionStarted = false;
     return { draft, replayed: false };
@@ -326,6 +492,266 @@ async function replacePersonnelReferences(
   }
 }
 
+async function insertFinalizedPassage(
+  client: PoolClient,
+  sourceDraftId: string,
+  actorId: string,
+  ownerId: string,
+  data: ServicePassageDraftData,
+) {
+  const { generalData } = data;
+  const passageResult = await client.query<{ id: string }>(
+    `INSERT INTO service_passages (
+       date_start,
+       time_start,
+       date_end,
+       time_end,
+       officer_name_snapshot,
+       auxiliary_name_snapshot,
+       driver_name_snapshot,
+       status,
+       finalized_at,
+       source_draft_id,
+       created_by,
+       finalized_by
+     ) VALUES (
+       $1::date,
+       $2::time,
+       $3::date,
+       $4::time,
+       $5,
+       $6,
+       $7,
+       'finalized',
+       now(),
+       $8::uuid,
+       $9::uuid,
+       $10::uuid
+     )
+     RETURNING id`,
+    [
+      generalData.startDate,
+      generalData.startTime,
+      generalData.endDate,
+      generalData.endTime,
+      generalData.officerName.trim(),
+      generalData.auxiliaryName.trim(),
+      generalData.driverName.trim(),
+      sourceDraftId,
+      ownerId,
+      actorId,
+    ],
+  );
+  const passageId = passageResult.rows[0].id;
+
+  for (const vehicle of serviceVehicles) {
+    const dataForVehicle = data.vehicleData[vehicle.id];
+    const initialOdometer = getOptionalOdometer(
+      dataForVehicle.initialOdometer,
+    );
+    const finalOdometer = getOptionalOdometer(dataForVehicle.finalOdometer);
+    await client.query(
+      `INSERT INTO service_vehicles (
+         service_passage_id,
+         vehicle_id,
+         model_snapshot,
+         fuel_type_snapshot,
+         status,
+         odometer_initial,
+         odometer_final,
+         tank_level,
+         notes
+       ) VALUES (
+         $1::uuid, $2, $3, $4, $5, $6, $7, $8, $9
+       )`,
+      [
+        passageId,
+        vehicle.id,
+        vehicle.model,
+        vehicle.fuel,
+        dataForVehicle.status === "Operacional" ? "operational" : "down",
+        initialOdometer,
+        finalOdometer,
+        dataForVehicle.tankLevel || null,
+        dataForVehicle.notes.trim(),
+      ],
+    );
+  }
+
+  for (const fueling of data.fuelings.entries) {
+    await client.query(
+      `INSERT INTO fuelings (
+         service_passage_id,
+         vehicle_id,
+         date,
+         time,
+         responsible_name_snapshot,
+         odometer,
+         liters,
+         amount,
+         balance
+       ) VALUES (
+         $1::uuid, $2, $3::date, $4::time, $5, $6, $7, $8, $9
+       )`,
+      [
+        passageId,
+        fueling.vehicleId,
+        fueling.date,
+        fueling.time,
+        fueling.responsible.trim(),
+        fueling.odometer,
+        fueling.liters,
+        fueling.amount,
+        fueling.balance,
+      ],
+    );
+  }
+
+  for (const occurrence of data.alterations.occurrences) {
+    await client.query(
+      `INSERT INTO occurrences (
+         service_passage_id,
+         category_code,
+         occurred_date,
+         occurred_time,
+         description,
+         is_no_change
+       ) VALUES ($1::uuid, $2, $3::date, $4::time, $5, $6)`,
+      [
+        passageId,
+        occurrenceCategoryCode(occurrence.category),
+        occurrence.date || null,
+        occurrence.time || null,
+        occurrence.description,
+        occurrence.isNoChange,
+      ],
+    );
+  }
+
+  for (const [sector, description] of Object.entries(
+    data.alterations.actionsBySector,
+  )) {
+    if (!description.trim()) continue;
+    await client.query(
+      `INSERT INTO service_actions (
+         service_passage_id, sector, description
+       ) VALUES ($1::uuid, $2, $3)`,
+      [passageId, sector, description.trim()],
+    );
+  }
+
+  const references = collectPassageDraftPersonnelReferences(data).filter(
+    (reference) => !reference.referenceKey.startsWith("fueling-current:"),
+  );
+  for (const reference of references) {
+    const snapshot = getPersonnelSnapshot(data, reference.referenceKey);
+    if (!snapshot) {
+      throw new InputValidationError(
+        "Não foi possível preservar o snapshot de um militar selecionado.",
+      );
+    }
+    await client.query(
+      `INSERT INTO service_passage_personnel_refs (
+         service_passage_id,
+         reference_key,
+         role,
+         personnel_id,
+         name_snapshot,
+         full_name_snapshot,
+         rank_snapshot,
+         category_snapshot
+       ) VALUES ($1::uuid, $2, $3, $4::uuid, $5, $6, $7, $8)`,
+      [
+        passageId,
+        reference.referenceKey,
+        reference.role,
+        reference.personnelId,
+        snapshot.name.trim(),
+        snapshot.fullName,
+        snapshot.rank,
+        snapshot.category,
+      ],
+    );
+  }
+
+  return passageId;
+}
+
+function getOptionalOdometer(value: string) {
+  if (!value.trim()) return null;
+  const parsed = parseNonNegativeSafeInteger(value);
+  if (parsed === null) {
+    throw new InputValidationError("O hodômetro informado é inválido.");
+  }
+  return parsed;
+}
+
+function occurrenceCategoryCode(category: string) {
+  switch (category) {
+    case "Viaturas":
+      return "vehicles";
+    case "Patrimônio":
+      return "property";
+    case "Pessoal":
+      return "personnel";
+    case "Instalações":
+      return "facilities";
+    case "Instruções e atividades":
+      return "activities";
+    case "Outros":
+      return "other";
+    case "Sem alteração":
+      return "no_change";
+    default:
+      throw new InputValidationError(
+        "A categoria de uma ocorrência não é reconhecida.",
+      );
+  }
+}
+
+function getPersonnelSnapshot(
+  data: ServicePassageDraftData,
+  referenceKey: string,
+) {
+  const { generalData } = data;
+  if (referenceKey === "officer") {
+    return {
+      name: generalData.officerName,
+      fullName: generalData.officerFullName,
+      rank: generalData.officerRank,
+      category: generalData.officerCategory,
+    };
+  }
+  if (referenceKey === "auxiliary") {
+    return {
+      name: generalData.auxiliaryName,
+      fullName: generalData.auxiliaryFullName,
+      rank: generalData.auxiliaryRank,
+      category: generalData.auxiliaryCategory,
+    };
+  }
+  if (referenceKey === "driver") {
+    return {
+      name: generalData.driverName,
+      fullName: generalData.driverFullName,
+      rank: generalData.driverRank,
+      category: generalData.driverCategory,
+    };
+  }
+  if (referenceKey.startsWith("fueling:")) {
+    const fuelingId = Number(referenceKey.slice("fueling:".length));
+    const fueling = data.fuelings.entries.find(({ id }) => id === fuelingId);
+    if (!fueling) return null;
+    return {
+      name: fueling.responsible,
+      fullName: fueling.responsibleFullName,
+      rank: fueling.responsibleRank,
+      category: fueling.responsibleCategory,
+    };
+  }
+  return null;
+}
+
 async function selectDraft(
   client: PoolClient,
   id: string,
@@ -341,10 +767,12 @@ async function selectDraft(
 
 type DraftSummaryRow = QueryResultRow & {
   id: string;
-  status: "draft";
+  status: "draft" | "finalized";
   draftVersion: number;
   createdAt: Date | string;
   updatedAt: Date | string;
+  finalizedAt: Date | string | null;
+  servicePassageId: string | null;
   startDate: string | null;
   endDate: string | null;
   ownerLabel: string | null;
@@ -361,9 +789,32 @@ function toSummary(row: DraftSummaryRow): ServicePassageDraftSummary {
     draftVersion: row.draftVersion,
     createdAt: new Date(row.createdAt).toISOString(),
     updatedAt: new Date(row.updatedAt).toISOString(),
+    finalizedAt: row.finalizedAt
+      ? new Date(row.finalizedAt).toISOString()
+      : null,
+    servicePassageId: row.servicePassageId,
     startDate: row.startDate,
     endDate: row.endDate,
     ownerLabel: row.ownerLabel,
+  };
+}
+
+function toFinalizedSummary(
+  row: DraftSummaryRow,
+): FinalizedServicePassageSummary {
+  const summary = toSummary(row);
+  if (
+    summary.status !== "finalized" ||
+    !summary.finalizedAt ||
+    !summary.servicePassageId
+  ) {
+    throw new Error("O registro finalizado não possui vínculo completo.");
+  }
+  return {
+    ...summary,
+    status: "finalized",
+    finalizedAt: summary.finalizedAt,
+    servicePassageId: summary.servicePassageId,
   };
 }
 
@@ -414,6 +865,8 @@ function throwDatabaseError(error: unknown): never {
     error instanceof ServicePassageDraftNotFoundError ||
     error instanceof ServicePassageDraftForbiddenError ||
     error instanceof ServicePassageDraftVersionConflictError ||
+    error instanceof ServicePassageDraftFinalizedError ||
+    error instanceof ServicePassageDraftFinalizationConflictError ||
     error instanceof ServicePassageDraftIdempotencyConflictError ||
     error instanceof DatabaseConfigurationError ||
     error instanceof DatabaseUnavailableError
