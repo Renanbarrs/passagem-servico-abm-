@@ -116,7 +116,6 @@ jobs:
         working-directory: escala-engine
     env:
       UV_NO_CACHE: "1"
-      UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/abm-python-ci
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -128,6 +127,9 @@ jobs:
 
       - name: Install the pinned uv lock tool
         run: python -m pip install --no-cache-dir uv==0.13.6
+
+      - name: Set temporary uv environment path
+        run: echo "UV_PROJECT_ENVIRONMENT=$RUNNER_TEMP/abm-python-ci" >> "$GITHUB_ENV"
 
       - name: Install all workspace packages from uv.lock
         run: uv sync --locked --all-packages --all-extras --no-cache
