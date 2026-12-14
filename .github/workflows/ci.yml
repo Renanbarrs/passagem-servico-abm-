@@ -36,7 +36,10 @@ jobs:
         run: npm ci
 
       - name: Set disposable build authentication secret
-        run: echo "BETTER_AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+        run: |
+          secret="$(openssl rand -hex 32)"
+          printf '::add-mask::%s\n' "$secret"
+          printf 'BETTER_AUTH_SECRET=%s\n' "$secret" >> "$GITHUB_ENV"
 
       - name: Lint
         run: npm run lint
@@ -93,6 +96,7 @@ jobs:
       - name: Create disposable local-only test configuration
         run: |
           secret="$(openssl rand -hex 32)"
+          printf '::add-mask::%s\n' "$secret"
           printf 'DATABASE_URL=%s\nBETTER_AUTH_SECRET=%s\nBETTER_AUTH_URL=%s\nABM_DEV_ADMIN_ENABLED=true\n' \
             "$DATABASE_URL" "$secret" "$BETTER_AUTH_URL" > .env.local
 

@@ -106,9 +106,13 @@ def test_frozen_stage6_request_is_schema_valid_and_hash_pinned():
     payload = json.loads(raw.decode("utf-8"))
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
 
-    assert hashlib.sha256(raw).hexdigest() == (
-        "38c0b3ac67c4576023a42e5af1f7f029874c7fb2cfdedec9e19d9fc980956af3"
+    canonical_raw = _normalize_line_endings(raw)
+    crlf_raw = canonical_raw.replace(b"\n", b"\r\n")
+    expected_hash = (
+        "a19f15fe28b6fa34c1b39d1bb6bcd4e42a32f43fe7737936cce44c034416cb9a"
     )
+    assert hashlib.sha256(canonical_raw).hexdigest() == expected_hash
+    assert hashlib.sha256(_normalize_line_endings(crlf_raw)).hexdigest() == expected_hash
     Draft202012Validator(
         schema, format_checker=FormatChecker()
     ).validate(payload)
@@ -118,6 +122,10 @@ def test_frozen_stage6_request_is_schema_valid_and_hash_pinned():
     assert payload["expectations"]["scale"] == Q
     assert len(payload["expectations"]["daily_marginals"]) == 160
     assert len(payload["historical_services"]) == 7
+
+
+def _normalize_line_endings(content: bytes) -> bytes:
+    return content.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
 
 
 def _balanced_cells(scenario):
