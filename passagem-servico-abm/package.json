@@ -7,10 +7,11 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
     "db:migrate": "node --env-file=.env.local scripts/migrate.mjs",
     "auth:secret": "node scripts/ensure-auth-secret.mjs",
     "auth:create-admin": "node scripts/create-first-admin.mjs",
-    "test:domain": "tsx --test src/lib/auth/permissions.test.ts src/lib/personnel/validation.test.ts src/lib/personnel/admin-access.test.ts src/lib/duty-rosters/repository.test.ts src/lib/duty-rosters/simulation.test.ts src/lib/duty-rosters/generation-monitor.test.ts src/lib/qis/rules.test.ts src/lib/passage/draft-validation.test.ts src/lib/passage/history.test.ts",
+    "test:domain": "node scripts/test-domain.mjs",
     "test:integration": "node --conditions=react-server --env-file=.env.local --import tsx --test src/lib/auth/auth.integration.test.ts src/lib/personnel/repository.integration.test.ts src/lib/duty-rosters/saved-generations.integration.test.ts"
   },
   "dependencies": {

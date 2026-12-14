@@ -1,0 +1,142 @@
+name: Portal ABM CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Web checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: passagem-servico-abm
+    env:
+      BETTER_AUTH_URL: http://localhost:3000
+      DATABASE_URL: postgresql://abm_dev:ci-only-password@127.0.0.1:54329/portal_abm_dev
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.1
+
+      - name: Install from package-lock.json
+        run: npm ci
+
+      - name: Set disposable build authentication secret
+        run: echo "BETTER_AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Domain tests
+        run: npm run test:domain
+
+      - name: Production build
+        run: npm run build
+
+  integration:
+    name: PostgreSQL integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: portal_abm_dev
+          POSTGRES_USER: abm_dev
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd "pg_isready -U abm_dev -d portal_abm_dev"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: passagem-servico-abm
+    env:
+      CI: "true"
+      DATABASE_URL: postgresql://abm_dev:ci-only-password@127.0.0.1:54329/portal_abm_dev
+      BETTER_AUTH_URL: http://localhost:3000
+      ABM_DEV_ADMIN_ENABLED: "true"
+      ABM_CI_INTEGRATION_BOOTSTRAP: "true"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.1
+
+      - name: Install from package-lock.json
+        run: npm ci
+
+      - name: Create disposable local-only test configuration
+        run: |
+          secret="$(openssl rand -hex 32)"
+          printf 'DATABASE_URL=%s\nBETTER_AUTH_SECRET=%s\nBETTER_AUTH_URL=%s\nABM_DEV_ADMIN_ENABLED=true\n' \
+            "$DATABASE_URL" "$secret" "$BETTER_AUTH_URL" > .env.local
+
+      - name: Prepare the minimal public baseline for the tests
+        run: node --env-file=.env.local scripts/prepare-integration-db.mjs
+
+      - name: Integration tests
+        run: npm run test:integration
+
+      - name: Remove disposable test configuration
+        if: always()
+        run: rm -f .env.local
+
+  python:
+    name: Python engine, PoC, and adapter
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: bash
+        working-directory: escala-engine
+    env:
+      UV_NO_CACHE: "1"
+      UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/abm-python-ci
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: 3.14.10
+
+      - name: Install the pinned uv lock tool
+        run: python -m pip install --no-cache-dir uv==0.13.6
+
+      - name: Install all workspace packages from uv.lock
+        run: uv sync --locked --all-packages --all-extras --no-cache
+
+      - name: Engine tests
+        run: uv run --locked --all-packages --all-extras python -m pytest tests
+
+      - name: Fairness PoC tests
+        run: uv run --locked --all-packages --all-extras python -m pytest fairness-poc/tests
+
+      - name: Adapter tests
+        run: uv run --locked --all-packages --all-extras python -m pytest integration/tests
