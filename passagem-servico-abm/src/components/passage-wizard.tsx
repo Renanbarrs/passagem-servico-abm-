@@ -32,6 +32,7 @@ import {
 } from "@/lib/passage/draft-validation";
 import {
   stableStringifyPassageDraftData,
+  toServicePassageDraftRequestData,
   type ServicePassageDraft,
   type ServicePassageDraftData,
   type ServicePassageDraftStatus,
@@ -64,6 +65,7 @@ export default function PassageWizard() {
   const [draftVersion, setDraftVersion] = useState(0);
   const [draftStatus, setDraftStatus] =
     useState<ServicePassageDraftStatus>("draft");
+  const [canEditDraft, setCanEditDraft] = useState(() => !requestedDraftId);
   const [creationIdempotencyKey, setCreationIdempotencyKey] = useState<
     string | null
   >(null);
@@ -98,12 +100,13 @@ export default function PassageWizard() {
   const currentDraftDataKey = stableStringifyPassageDraftData(draftData);
   const isDirty = currentDraftDataKey !== savedDataKey;
   const isFinalized = draftStatus === "finalized";
-  const canSave = !isFinalized && (!draftId || isDirty);
   const requestedDraftLoading = Boolean(
     requestedDraftId &&
       requestedDraftId !== requestedDraftErrorId &&
       requestedDraftId !== resolvedRequestedDraftId,
   );
+  const isReadOnly = isFinalized || !canEditDraft || requestedDraftLoading;
+  const canSave = !isReadOnly && (!draftId || isDirty);
   const isLoadingDraft =
     pendingOperation === "loading" || requestedDraftLoading;
   const savePending = pendingOperation !== null || requestedDraftLoading;
@@ -252,6 +255,7 @@ export default function PassageWizard() {
     setDraftId(loaded.id);
     setDraftVersion(loaded.draftVersion);
     setDraftStatus(loaded.status);
+    setCanEditDraft(loaded.canEdit);
     setCreationIdempotencyKey(null);
     setSavedDataKey(stableStringifyPassageDraftData(loaded.data));
     setFormRevision((revision) => revision + 1);
@@ -273,6 +277,7 @@ export default function PassageWizard() {
 
   const loadDraft = useCallback(async (id: string) => {
     setPendingOperation("loading");
+    setCanEditDraft(false);
     setSaveError("");
     setSaveMessage("");
     try {
@@ -347,6 +352,7 @@ export default function PassageWizard() {
     setDraftId(null);
     setDraftVersion(0);
     setDraftStatus("draft");
+    setCanEditDraft(true);
     setCreationIdempotencyKey(null);
     setSavedDataKey(stableStringifyPassageDraftData(initialData));
     setFormRevision((revision) => revision + 1);
@@ -382,7 +388,7 @@ export default function PassageWizard() {
   }
 
   async function saveDraft() {
-    if (savePending || isFinalized) return;
+    if (savePending || isReadOnly) return;
     setPendingOperation("saving");
     setSaveError("");
     setSaveMessage("");
@@ -406,8 +412,14 @@ export default function PassageWizard() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(
             draftId
-              ? { expectedVersion: draftVersion, data: dataToSave }
-              : { idempotencyKey, data: dataToSave },
+              ? {
+                  expectedVersion: draftVersion,
+                  data: toServicePassageDraftRequestData(dataToSave),
+                }
+              : {
+                  idempotencyKey,
+                  data: toServicePassageDraftRequestData(dataToSave),
+                },
           ),
         },
       );
@@ -421,6 +433,7 @@ export default function PassageWizard() {
       setDraftId(saved.id);
       setDraftVersion(saved.draftVersion);
       setDraftStatus(saved.status);
+      setCanEditDraft(saved.canEdit);
       setCreationIdempotencyKey(null);
       const savedKey = stableStringifyPassageDraftData(saved.data);
       setSavedDataKey(savedKey);
@@ -445,7 +458,7 @@ export default function PassageWizard() {
   }
 
   async function finalizeDraft() {
-    if (savePending || isFinalized) return;
+    if (savePending || isReadOnly) return;
     if (!draftId) {
       setSaveError("Salve o rascunho antes de finalizar a passagem.");
       return;
@@ -481,6 +494,7 @@ export default function PassageWizard() {
       const finalized = payload.data;
       setDraftStatus(finalized.status);
       setDraftVersion(finalized.draftVersion);
+      setCanEditDraft(finalized.canEdit);
       setDraftData(finalized.data);
       setSavedDataKey(stableStringifyPassageDraftData(finalized.data));
       setFormRevision((revision) => revision + 1);
@@ -517,9 +531,9 @@ export default function PassageWizard() {
                 : "Rascunhos persistidos · PostgreSQL local"}
             </p>
             <p className="mt-1 text-[11px] leading-5 text-slate-600">
-              Desenvolvimento local: o proprietário finaliza o próprio
-              rascunho; o administrador pode consultar outros, mas não
-              finalizá-los. Nenhuma ação concede autoridade institucional.
+              Desenvolvimento local: Usuário consulta tudo e edita/finaliza
+              apenas o próprio rascunho; Administrador pode editar rascunhos
+              de qualquer conta. Finalizados são somente leitura.
             </p>
             <h2
               className="mt-1 text-sm font-bold text-slate-900"
@@ -540,6 +554,8 @@ export default function PassageWizard() {
                     : "Salvando rascunho..."
                 : isFinalized
                   ? "Registro completo local; edição comum bloqueada."
+                  : !canEditDraft
+                    ? "Rascunho de outra conta; consulta somente leitura."
                 : isDirty
                   ? "Há alterações não salvas."
                   : draftId
@@ -553,9 +569,10 @@ export default function PassageWizard() {
             ) : null}
           </div>
           <div className="flex flex-wrap gap-2">
+            {canSave ? (
             <button
               className="min-h-10 rounded-lg bg-[#172f58] px-3 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
-              disabled={savePending || !canSave}
+              disabled={savePending}
               onClick={() => void saveDraft()}
               type="button"
             >
@@ -563,10 +580,9 @@ export default function PassageWizard() {
                 ? "Carregando..."
                 : pendingOperation === "saving"
                   ? "Salvando..."
-                  : isFinalized
-                    ? "Finalizada localmente"
-                    : "Salvar rascunho"}
+                  : "Salvar rascunho"}
             </button>
+            ) : null}
             <button
               className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 disabled:opacity-50"
               disabled={savePending}
@@ -661,6 +677,7 @@ export default function PassageWizard() {
                         : ""}
                     </span>
                     <span className="mt-1 block text-[11px] text-slate-600">
+                      {draft.canEdit ? "Rascunho editável" : "Somente leitura"} ·
                       Atualizado em {formatDraftTimestamp(draft.updatedAt)} ·
                       versão {draft.draftVersion}
                       {canReadAllDrafts && draft.ownerLabel
@@ -678,14 +695,14 @@ export default function PassageWizard() {
       <nav
         aria-label="Etapas da passagem de serviço"
         className="overflow-x-auto overscroll-x-contain border-b border-slate-200 px-4 py-3 sm:px-6"
-        inert={savePending || isFinalized}
+        inert={savePending || isReadOnly}
       >
         <ol className="flex min-w-max items-center sm:w-full">
           {steps.map((step, index) => {
             const isCurrent = index === currentStep;
             const isComplete = index < highestUnlockedStep;
             const isAvailable =
-              !isFinalized && index <= highestUnlockedStep;
+              !isReadOnly && index <= highestUnlockedStep;
 
             return (
               <li
@@ -744,7 +761,7 @@ export default function PassageWizard() {
       <div
         aria-busy={savePending}
         className="p-4 sm:p-6 lg:p-7"
-        inert={savePending || isFinalized}
+        inert={savePending || isReadOnly}
       >
         <section
           aria-labelledby="general-step-title"
@@ -890,8 +907,12 @@ export default function PassageWizard() {
           <PassageReview
             actionsBySector={actionsBySector}
             canFinalize={
-              Boolean(draftId) && !isDirty && !savePending && !isFinalized
+              Boolean(draftId) &&
+              !isDirty &&
+              !savePending &&
+              !isReadOnly
             }
+            canEdit={canEditDraft && !isFinalized && !requestedDraftLoading}
             currentFueling={draftData.fuelings.current}
             currentOccurrence={draftData.alterations.current}
             fuelings={fuelings}
@@ -953,6 +974,7 @@ function hasServicePassageDraftSummaryFields(
   return (
     typeof value.id === "string" &&
     (value.status === "draft" || value.status === "finalized") &&
+    typeof value.canEdit === "boolean" &&
     Number.isInteger(value.draftVersion) &&
     Number(value.draftVersion) >= 1 &&
     typeof value.createdAt === "string" &&

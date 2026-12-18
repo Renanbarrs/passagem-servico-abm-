@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { PoolClient } from "pg";
+import type { PortalActor } from "@/lib/auth/permissions";
 import {
   DatabaseConfigurationError,
   getPersonnelPool,
@@ -183,6 +184,7 @@ export async function getPersonnel(id: string): Promise<PersonnelRecord> {
 
 export async function savePersonnel(
   input: PersonnelInput,
+  actor: PortalActor,
   id?: string,
 ): Promise<PersonnelRecord> {
   const pool = getPersonnelPool();
@@ -247,6 +249,7 @@ export async function savePersonnel(
     person = saved.rows[0];
 
     await insertAuditEvent(client, {
+      actor,
       entityType: "personnel",
       entityId: person.id,
       action: id ? "updated" : "created",
@@ -255,6 +258,7 @@ export async function savePersonnel(
     });
     if (eligibilityChange) {
       await insertAuditEvent(client, {
+        actor,
         entityType: "eligibility",
         entityId: person.id,
         action: "updated",
@@ -264,6 +268,7 @@ export async function savePersonnel(
     }
     if (beforeData?.active !== person.active && beforeData) {
       await insertAuditEvent(client, {
+        actor,
         entityType: "personnel",
         entityId: person.id,
         action: person.active ? "reactivated" : "deactivated",
@@ -302,6 +307,7 @@ export async function listUnavailabilities(): Promise<UnavailabilityRecord[]> {
 
 export async function createUnavailability(
   input: UnavailabilityInput,
+  actor: PortalActor,
 ): Promise<UnavailabilityRecord> {
   const pool = getPersonnelPool();
   const client = await connectClient(pool);
@@ -331,6 +337,7 @@ export async function createUnavailability(
       ],
     );
     await insertAuditEvent(client, {
+      actor,
       entityType: "unavailability",
       entityId: result.rows[0].id,
       action: "created",
@@ -350,6 +357,7 @@ export async function createUnavailability(
 export async function updateUnavailability(
   id: string,
   input: UnavailabilityInput | { cancel: true },
+  actor: PortalActor,
 ): Promise<UnavailabilityRecord> {
   const pool = getPersonnelPool();
   const client = await connectClient(pool);
@@ -413,6 +421,7 @@ export async function updateUnavailability(
             ],
           );
     await insertAuditEvent(client, {
+      actor,
       entityType: "unavailability",
       entityId: id,
       action: "cancel" in input ? "cancelled" : "updated",
@@ -600,6 +609,7 @@ async function replaceEligibility(
 async function insertAuditEvent(
   client: PoolClient,
   event: {
+    actor: PortalActor;
     entityType: "personnel" | "eligibility" | "unavailability";
     entityId: string;
     action: "created" | "updated" | "deactivated" | "reactivated" | "cancelled";
@@ -607,16 +617,28 @@ async function insertAuditEvent(
     afterData: unknown;
   },
 ) {
+  const actorLink = await client.query<{ personnelId: string }>(
+    `SELECT personnel_id::text AS "personnelId"
+     FROM portal_account_personnel_links
+     WHERE user_id = $1::uuid`,
+    [event.actor.id],
+  );
   await client.query(
     `INSERT INTO personnel_audit_events
-      (entity_type, entity_id, action, actor_label, before_data, after_data)
-     VALUES ($1, $2, $3, 'development_local', $4, $5)`,
+      (entity_type, entity_id, action, actor_label, before_data, after_data,
+       actor_kind, actor_id, actor_personnel_id, actor_role)
+     VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb,
+             'authenticated', $7::uuid, $8::uuid, $9)`,
     [
       event.entityType,
       event.entityId,
       event.action,
+      `${event.actor.name} (${event.actor.email})`,
       event.beforeData === null ? null : JSON.stringify(event.beforeData),
       event.afterData === null ? null : JSON.stringify(event.afterData),
+      event.actor.id,
+      actorLink.rows[0]?.personnelId ?? null,
+      event.actor.role,
     ],
   );
 }

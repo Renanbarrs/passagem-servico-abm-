@@ -1,9 +1,13 @@
 import { requirePortalPermission } from "@/lib/auth/guard";
-import { portalPermissions } from "@/lib/auth/permissions";
+import {
+  hasPortalPermission,
+  portalPermissions,
+} from "@/lib/auth/permissions";
 import {
   decideSavedGenerationExperimentally,
   SavedGenerationDecisionConflictError,
   SavedGenerationDecisionReadinessError,
+  SavedGenerationForbiddenError,
   SavedGenerationIdempotencyConflictError,
   SavedGenerationNotFoundError,
   SavedGenerationTransitionError,
@@ -39,6 +43,10 @@ export async function POST(request: Request, context: RouteContext) {
 
     const result = await decideSavedGenerationExperimentally({
       id,
+      canManageAll: hasPortalPermission(
+        access.role,
+        portalPermissions.dutyRoster.manageAll,
+      ),
       decision: body.decision,
       expectedVersion: body.expectedVersion,
       idempotencyKey: body.idempotencyKey,
@@ -50,6 +58,9 @@ export async function POST(request: Request, context: RouteContext) {
   } catch (error) {
     if (error instanceof SavedGenerationNotFoundError) {
       return Response.json({ error: error.message }, { status: 404 });
+    }
+    if (error instanceof SavedGenerationForbiddenError) {
+      return Response.json({ error: error.message }, { status: 403 });
     }
     if (error instanceof SavedGenerationDecisionReadinessError) {
       return Response.json(

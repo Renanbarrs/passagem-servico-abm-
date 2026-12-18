@@ -32,6 +32,7 @@ type PassageReviewProps = {
   onEditStep: (step: number) => void;
   onFinalize: () => void;
   isFinalized: boolean;
+  canEdit: boolean;
   canFinalize: boolean;
   isFinalizing: boolean;
 };
@@ -76,26 +77,27 @@ function getVehicleDistance(vehicle: VehicleData) {
 function ReviewSection({
   title,
   onEdit,
-  isFinalized,
+  canEdit,
   children,
 }: {
   title: string;
   onEdit: () => void;
-  isFinalized: boolean;
+  canEdit: boolean;
   children: ReactNode;
 }) {
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
       <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-3">
         <h3 className="text-base font-bold text-[#252126]">{title}</h3>
-        <button
-          className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b82029] disabled:cursor-not-allowed disabled:opacity-50"
-          disabled={isFinalized}
-          onClick={onEdit}
-          type="button"
-        >
-          Editar
-        </button>
+        {canEdit ? (
+          <button
+            className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b82029]"
+            onClick={onEdit}
+            type="button"
+          >
+            Editar
+          </button>
+        ) : null}
       </div>
       <div className="pt-4">{children}</div>
     </section>
@@ -128,6 +130,7 @@ export default function PassageReview({
   onEditStep,
   onFinalize,
   isFinalized,
+  canEdit,
   canFinalize,
   isFinalizing,
 }: PassageReviewProps) {
@@ -169,6 +172,14 @@ export default function PassageReview({
           </p>
         </div>
       ) : null}
+      {!isFinalized && !canEdit ? (
+        <p
+          className="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-4 text-sm text-blue-950"
+          role="status"
+        >
+          Este rascunho pertence a outra conta. A consulta é somente leitura.
+        </p>
+      ) : null}
 
       <div
         className={`rounded-2xl border px-4 py-4 ${
@@ -200,7 +211,7 @@ export default function PassageReview({
       </div>
 
       <ReviewSection
-        isFinalized={isFinalized}
+        canEdit={canEdit}
         title="Dados gerais"
         onEdit={() => onEditStep(0)}
       >
@@ -248,7 +259,7 @@ export default function PassageReview({
       </ReviewSection>
 
       <ReviewSection
-        isFinalized={isFinalized}
+        canEdit={canEdit}
         title="Viaturas"
         onEdit={() => onEditStep(1)}
       >
@@ -284,7 +295,7 @@ export default function PassageReview({
       </ReviewSection>
 
       <ReviewSection
-        isFinalized={isFinalized}
+        canEdit={canEdit}
         title="Abastecimentos"
         onEdit={() => onEditStep(2)}
       >
@@ -334,7 +345,7 @@ export default function PassageReview({
       </ReviewSection>
 
       <ReviewSection
-        isFinalized={isFinalized}
+        canEdit={canEdit}
         title="Alterações e providências"
         onEdit={() => onEditStep(3)}
       >
@@ -386,13 +397,13 @@ export default function PassageReview({
         </div>
       </ReviewSection>
 
-      <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">
-        Finalizar grava um registro completo somente no PostgreSQL local e
-        bloqueia a edição comum. Não equivale a uma finalização institucional,
-        assinatura ou publicação. Use apenas dados fictícios.
-      </div>
-
-      {!isFinalized ? (
+      {canEdit && !isFinalized ? (
+        <>
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">
+          Finalizar grava um registro completo somente no PostgreSQL local e
+          bloqueia a edição comum. Não equivale a uma finalização institucional,
+          assinatura ou publicação. Use apenas dados fictícios.
+        </div>
         <div className="border-t border-slate-200 pt-5">
           {confirmingFinalize ? (
             <div
@@ -454,6 +465,7 @@ export default function PassageReview({
             </p>
           ) : null}
         </div>
+        </>
       ) : null}
     </div>
   );

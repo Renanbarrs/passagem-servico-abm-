@@ -35,6 +35,8 @@ const uuidPattern =
 const summarySelect = `
   SELECT
     d.id,
+    d.created_by AS "createdBy",
+    owner.name || ' (' || owner.email || ')' AS "ownerLabel",
     d.source_job_id AS "sourceJobId",
     d.result_version AS "resultVersion",
     d.supersedes_draft_id AS "supersedesDraftId",
@@ -61,6 +63,7 @@ const summarySelect = `
     ) AS "experimentalDecision",
     count(a.id)::integer AS "serviceCount"
   FROM duty_roster_drafts d
+  LEFT JOIN portal_auth_users owner ON owner.id = d.created_by
   LEFT JOIN duty_roster_draft_assignments a ON a.draft_id = d.id
 `;
 
@@ -87,6 +90,8 @@ type PreparedGeneration = {
 
 type SummaryRow = QueryResultRow & {
   id: string;
+  createdBy: string | null;
+  ownerLabel: string | null;
   sourceJobId: string;
   resultVersion: number;
   supersedesDraftId: string | null;
@@ -121,6 +126,20 @@ export class SavedGenerationNotFoundError extends Error {
   constructor() {
     super("O rascunho salvo não foi encontrado.");
     this.name = "SavedGenerationNotFoundError";
+  }
+}
+
+export class SavedGenerationForbiddenError extends Error {
+  constructor() {
+    super("Sua conta só pode editar ou decidir sobre gerações próprias.");
+    this.name = "SavedGenerationForbiddenError";
+  }
+}
+
+export class SavedGenerationOwnershipConflictError extends Error {
+  constructor() {
+    super("A tarefa de geração já está vinculada a outro proprietário.");
+    this.name = "SavedGenerationOwnershipConflictError";
   }
 }
 
@@ -163,6 +182,7 @@ export class SavedGenerationDecisionReadinessError extends Error {
 
 export type SavedGenerationTransitionInput = {
   id: string;
+  canManageAll: boolean;
   toStatus: SavedGenerationAdministrativeStatus;
   expectedVersion: number;
   idempotencyKey: string;
@@ -173,6 +193,7 @@ export type SavedGenerationTransitionInput = {
 
 export type SavedGenerationExperimentalDecisionInput = {
   id: string;
+  canManageAll: boolean;
   decision: SavedGenerationExperimentalDecision;
   expectedVersion: number;
   idempotencyKey: string;
@@ -196,6 +217,12 @@ export type SavedGenerationExperimentalDecisionResult = {
 export async function persistCompletedGenerationJob(
   job: GenerationJob,
 ): Promise<{ draft: SavedGenerationSummary; created: boolean }> {
+  const createdBy = job.createdBy;
+  if (!uuidPattern.test(createdBy)) {
+    throw new SavedGenerationTransitionError(
+      "A geração precisa ter uma conta proprietária válida.",
+    );
+  }
   const prepared = prepareGeneration(job);
   const pool = getPersonnelPool();
   let client: PoolClient;
@@ -215,10 +242,10 @@ export async function persistCompletedGenerationJob(
          source_job_id, result_kind, period_start, period_end,
          generation_status, mathematical_status, generation_mode,
          generated_at, last_certified_phase, contract_version, period_count,
-         result_payload, generation_context, uses_empty_history
+         result_payload, generation_context, uses_empty_history, created_by
        ) VALUES (
          $1, $2, $3::date, $4::date, $5, $6, $7, $8::timestamptz, $9, $10, $11,
-         $12::jsonb, $13::jsonb, true
+         $12::jsonb, $13::jsonb, true, $14::uuid
        )
        ON CONFLICT (source_job_id) DO NOTHING
        RETURNING id`,
@@ -236,6 +263,7 @@ export async function persistCompletedGenerationJob(
         prepared.periodCount,
         JSON.stringify(prepared.result),
         JSON.stringify(prepared.generationContext),
+        createdBy,
       ],
     );
 
@@ -267,17 +295,24 @@ export async function persistCompletedGenerationJob(
         );
       }
     } else {
-      const existing = await client.query<{ id: string }>(
-        "SELECT id FROM duty_roster_drafts WHERE source_job_id = $1",
+      const existing = await client.query<{
+        id: string;
+        createdBy: string | null;
+      }>(
+        `SELECT id, created_by::text AS "createdBy"
+         FROM duty_roster_drafts WHERE source_job_id = $1`,
         [prepared.sourceJobId],
       );
       if (existing.rowCount !== 1) {
         throw new Error("A idempotência do rascunho não pôde ser confirmada.");
       }
       draftId = existing.rows[0].id;
+      if (existing.rows[0].createdBy !== createdBy) {
+        throw new SavedGenerationOwnershipConflictError();
+      }
     }
 
-    const draft = await selectSummary(client, draftId);
+    const draft = await selectSummary(client, draftId, createdBy, false);
     await client.query("COMMIT");
     transactionStarted = false;
     return { draft, created };
@@ -295,16 +330,22 @@ export async function persistCompletedGenerationJob(
   }
 }
 
-export async function listSavedGenerations(): Promise<SavedGenerationSummary[]> {
+export async function listSavedGenerations(
+  actorId: string,
+  canManageAll: boolean,
+): Promise<SavedGenerationSummary[]> {
+  if (!uuidPattern.test(actorId)) throw new SavedGenerationForbiddenError();
   const pool = getPersonnelPool();
   try {
     const result = await pool.query<SummaryRow>(
       `${summarySelect}
-       GROUP BY d.id
+       GROUP BY d.id, owner.name, owner.email
        ORDER BY d.saved_at DESC, d.id
        LIMIT 100`,
     );
-    return result.rows.map(toSummary);
+    return result.rows.map((row) =>
+      toSummary(row, canManageAll || row.createdBy === actorId),
+    );
   } catch (error) {
     throwDatabaseError(error);
   }
@@ -312,10 +353,13 @@ export async function listSavedGenerations(): Promise<SavedGenerationSummary[]> 
 
 export async function getSavedGeneration(
   id: string,
+  actorId: string,
+  canManageAll: boolean,
 ): Promise<SavedGenerationDetail> {
   if (!uuidPattern.test(id)) {
     throw new SavedGenerationNotFoundError();
   }
+  if (!uuidPattern.test(actorId)) throw new SavedGenerationForbiddenError();
   const pool = getPersonnelPool();
   try {
     const summaryResult = await pool.query<
@@ -326,6 +370,8 @@ export async function getSavedGeneration(
     >(
       `SELECT
          d.id,
+         d.created_by::text AS "createdBy",
+         owner.name || ' (' || owner.email || ')' AS "ownerLabel",
          d.source_job_id AS "sourceJobId",
          d.result_version AS "resultVersion",
          d.supersedes_draft_id AS "supersedesDraftId",
@@ -354,16 +400,20 @@ export async function getSavedGeneration(
          d.result_payload AS result,
          d.generation_context AS "generationContext"
        FROM duty_roster_drafts d
+       LEFT JOIN portal_auth_users owner ON owner.id = d.created_by
        LEFT JOIN duty_roster_draft_assignments a ON a.draft_id = d.id
        WHERE d.id = $1
-       GROUP BY d.id`,
+       GROUP BY d.id, owner.name, owner.email`,
       [id],
     );
     if (summaryResult.rowCount !== 1) {
       throw new SavedGenerationNotFoundError();
     }
 
-    const summary = toSummary(summaryResult.rows[0]);
+    const summary = toSummary(
+      summaryResult.rows[0],
+      canManageAll || summaryResult.rows[0].createdBy === actorId,
+    );
     const assignmentsResult = await pool.query<
       QueryResultRow & SavedGenerationAssignment
     >(
@@ -496,7 +546,11 @@ export async function transitionSavedGeneration(
     );
   }
 
-  const snapshot = await getSavedGeneration(input.id);
+  const snapshot = await getSavedGeneration(
+    input.id,
+    input.actorId,
+    input.canManageAll,
+  );
   if (
     input.toStatus !== "archived" &&
     !snapshot.preparation.snapshotIntegrity
@@ -521,10 +575,12 @@ export async function transitionSavedGeneration(
     const currentResult = await client.query<{
       administrativeStatus: SavedGenerationAdministrativeStatus;
       draftVersion: number;
+      createdBy: string | null;
     }>(
       `SELECT
          administrative_status AS "administrativeStatus",
-         draft_version AS "draftVersion"
+         draft_version AS "draftVersion",
+         created_by::text AS "createdBy"
        FROM duty_roster_drafts
        WHERE id = $1
        FOR UPDATE`,
@@ -532,6 +588,12 @@ export async function transitionSavedGeneration(
     );
     if (currentResult.rowCount !== 1) {
       throw new SavedGenerationNotFoundError();
+    }
+    if (
+      !input.canManageAll &&
+      currentResult.rows[0].createdBy !== input.actorId
+    ) {
+      throw new SavedGenerationForbiddenError();
     }
 
     const replay = await client.query<EventRow>(
@@ -566,7 +628,12 @@ export async function transitionSavedGeneration(
       ) {
         throw new SavedGenerationIdempotencyConflictError();
       }
-      const draft = await selectSummary(client, input.id);
+      const draft = await selectSummary(
+        client,
+        input.id,
+        input.actorId,
+        input.canManageAll,
+      );
       await client.query("COMMIT");
       transactionStarted = false;
       return { draft, event, replayed: true };
@@ -637,7 +704,12 @@ export async function transitionSavedGeneration(
         actorLabel,
       ],
     );
-    const draft = await selectSummary(client, input.id);
+    const draft = await selectSummary(
+      client,
+      input.id,
+      input.actorId,
+      input.canManageAll,
+    );
     await client.query("COMMIT");
     transactionStarted = false;
     return {
@@ -683,7 +755,11 @@ export async function decideSavedGenerationExperimentally(
     );
   }
 
-  const initialDetail = await getSavedGeneration(input.id);
+  const initialDetail = await getSavedGeneration(
+    input.id,
+    input.actorId,
+    input.canManageAll,
+  );
   const pool = getPersonnelPool();
   let client: PoolClient;
   try {
@@ -699,10 +775,12 @@ export async function decideSavedGenerationExperimentally(
     const currentResult = await client.query<{
       administrativeStatus: SavedGenerationAdministrativeStatus;
       draftVersion: number;
+      createdBy: string | null;
     }>(
       `SELECT
          administrative_status AS "administrativeStatus",
-         draft_version AS "draftVersion"
+         draft_version AS "draftVersion",
+         created_by::text AS "createdBy"
        FROM duty_roster_drafts
        WHERE id = $1
        FOR UPDATE`,
@@ -710,6 +788,12 @@ export async function decideSavedGenerationExperimentally(
     );
     if (currentResult.rowCount !== 1) {
       throw new SavedGenerationNotFoundError();
+    }
+    if (
+      !input.canManageAll &&
+      currentResult.rows[0].createdBy !== input.actorId
+    ) {
+      throw new SavedGenerationForbiddenError();
     }
 
     const existingResult = await client.query<DecisionRow>(
@@ -743,7 +827,12 @@ export async function decideSavedGenerationExperimentally(
       ) {
         throw new SavedGenerationIdempotencyConflictError();
       }
-      const draft = await selectSummary(client, input.id);
+      const draft = await selectSummary(
+        client,
+        input.id,
+        input.actorId,
+        input.canManageAll,
+      );
       await client.query("COMMIT");
       transactionStarted = false;
       return {
@@ -849,7 +938,12 @@ export async function decideSavedGenerationExperimentally(
         JSON.stringify(readinessSnapshot),
       ],
     );
-    const draft = await selectSummary(client, input.id);
+    const draft = await selectSummary(
+      client,
+      input.id,
+      input.actorId,
+      input.canManageAll,
+    );
     await client.query("COMMIT");
     transactionStarted = false;
     return {
@@ -1367,22 +1461,32 @@ function prepareContinuity(
 async function selectSummary(
   client: PoolClient,
   id: string,
+  actorId: string,
+  canManageAll: boolean,
 ): Promise<SavedGenerationSummary> {
   const result = await client.query<SummaryRow>(
     `${summarySelect}
      WHERE d.id = $1
-     GROUP BY d.id`,
+     GROUP BY d.id, owner.name, owner.email`,
     [id],
   );
   if (result.rowCount !== 1) {
     throw new Error("O rascunho salvo não pôde ser lido após a gravação.");
   }
-  return toSummary(result.rows[0]);
+  return toSummary(
+    result.rows[0],
+    canManageAll || result.rows[0].createdBy === actorId,
+  );
 }
 
-function toSummary(row: SummaryRow): SavedGenerationSummary {
+function toSummary(
+  row: SummaryRow,
+  canEdit: boolean,
+): SavedGenerationSummary {
   return {
     id: row.id,
+    canEdit,
+    ownerLabel: row.ownerLabel,
     sourceJobId: row.sourceJobId,
     resultVersion: row.resultVersion,
     supersedesDraftId: row.supersedesDraftId,

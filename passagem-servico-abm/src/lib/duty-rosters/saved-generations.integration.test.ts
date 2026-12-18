@@ -24,7 +24,9 @@ import {
   getSavedGeneration,
   listSavedGenerations,
   persistCompletedGenerationJob,
+  SavedGenerationForbiddenError,
   SavedGenerationIdempotencyConflictError,
+  SavedGenerationOwnershipConflictError,
   SavedGenerationTransitionError,
   SavedGenerationVersionConflictError,
   transitionSavedGeneration,
@@ -110,6 +112,15 @@ test("rascunhos de escala e continuidade persistem isolados e idempotentes", asy
         "utf8",
       ),
     );
+    await client.query(
+      await readFile(
+        new URL(
+          "../../../database/migrations/0010_phase2_integrity_permissions.sql",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
     const preservedLegacyEvent = await client.query<{
       actorKind: string;
       actorId: string | null;
@@ -131,10 +142,22 @@ test("rascunhos de escala e continuidade persistem isolados e idempotentes", asy
 
     const actorId = randomUUID();
     const actorLabel = "FICTÍCIO Revisor de integração";
+    const otherActorId = randomUUID();
+    const administratorId = randomUUID();
     await client.query(
       `INSERT INTO portal_auth_users (id, name, email, role)
-       VALUES ($1::uuid, 'FICTÍCIO Revisor', $2, 'scale_manager')`,
-      [actorId, `revisor-${actorId}@local.test`],
+       VALUES
+         ($1::uuid, 'FICTÍCIO Revisor', $2, 'user'),
+         ($3::uuid, 'FICTÍCIO Outro usuário', $4, 'user'),
+         ($5::uuid, 'FICTÍCIO Administrador', $6, 'administrator')`,
+      [
+        actorId,
+        `revisor-${actorId}@local.test`,
+        otherActorId,
+        `outro-${otherActorId}@local.test`,
+        administratorId,
+        `admin-${administratorId}@local.test`,
+      ],
     );
 
     const candidates = Array.from({ length: 10 }, (_, index) => ({
@@ -165,6 +188,7 @@ test("rascunhos de escala e continuidade persistem isolados e idempotentes", asy
     const sourceSnapshotAt = "2020-01-01T00:00:00.000Z";
     const scaleJob: GenerationJob = {
       ...makeScaleJob(candidates),
+      createdBy: actorId,
       sourceSnapshotAt,
     };
     const savedScale = await persistCompletedGenerationJob(scaleJob);
@@ -178,7 +202,11 @@ test("rascunhos de escala e continuidade persistem isolados e idempotentes", asy
     const duplicateScale = await persistCompletedGenerationJob(scaleJob);
     assert.equal(duplicateScale.created, false);
     assert.equal(duplicateScale.draft.id, savedScale.draft.id);
-    const recoveredScale = await getSavedGeneration(savedScale.draft.id);
+    const recoveredScale = await getSavedGeneration(
+      savedScale.draft.id,
+      actorId,
+      false,
+    );
     assert.equal(recoveredScale.kind, "scale");
     assert.deepEqual(recoveredScale.result, scaleJob.result);
     assert.equal(recoveredScale.assignments.length, 20);
@@ -196,9 +224,142 @@ test("rascunhos de escala e continuidade persistem isolados e idempotentes", asy
     assert.equal(recoveredScale.preparation.snapshotIntegrity, true);
     assert.equal(recoveredScale.preparation.personnelMayHaveChanged, true);
     assert.equal(recoveredScale.preparation.publicationEnabled, false);
+    const otherUserDetail = await getSavedGeneration(
+      savedScale.draft.id,
+      otherActorId,
+      false,
+    );
+    assert.equal(otherUserDetail.canEdit, false);
+    const otherUserSummaries = await listSavedGenerations(otherActorId, false);
+    assert.equal(
+      otherUserSummaries.find(({ id }) => id === savedScale.draft.id)?.canEdit,
+      false,
+    );
+    assert.equal(
+      otherUserSummaries.find(({ id }) => id === legacyDraftId)?.canEdit,
+      false,
+    );
+    await assert.rejects(
+      () =>
+        persistCompletedGenerationJob({
+          ...scaleJob,
+          createdBy: otherActorId,
+        }),
+      SavedGenerationOwnershipConflictError,
+    );
+    await assert.rejects(
+      () =>
+        transitionSavedGeneration({
+          id: savedScale.draft.id,
+          canManageAll: false,
+          toStatus: "in_review",
+          expectedVersion: 1,
+          idempotencyKey: randomUUID(),
+          observation: "Tentativa fictícia sem propriedade.",
+          actorId: otherActorId,
+          actorLabel: "FICTÍCIO Outro usuário",
+        }),
+      SavedGenerationForbiddenError,
+    );
+    const administratorDetail = await getSavedGeneration(
+      savedScale.draft.id,
+      administratorId,
+      true,
+    );
+    assert.equal(administratorDetail.canEdit, true);
+    const administratorSummaries = await listSavedGenerations(
+      administratorId,
+      true,
+    );
+    assert.equal(
+      administratorSummaries.find(({ id }) => id === savedScale.draft.id)
+        ?.canEdit,
+      true,
+    );
+    assert.equal(
+      administratorSummaries.find(({ id }) => id === legacyDraftId)?.canEdit,
+      true,
+    );
+    const legacyOwnerlessSourceId = randomUUID();
+    const legacyOwnerlessDraft = await client.query<{ id: string }>(
+      `INSERT INTO duty_roster_drafts (
+         source_job_id, result_kind, period_start, period_end,
+         generation_status, mathematical_status, generation_mode,
+         generated_at, saved_at, last_certified_phase, contract_version,
+         is_fictitious, period_count, result_payload, administrative_status,
+         draft_version, result_version, supersedes_draft_id,
+         administrative_updated_at, generation_context, uses_empty_history,
+         created_by
+       )
+       SELECT
+         $2::uuid, result_kind, period_start, period_end,
+         generation_status, mathematical_status, generation_mode,
+         generated_at, saved_at, last_certified_phase, contract_version,
+         is_fictitious, period_count, result_payload, 'draft',
+         1, 1, NULL, now(),
+         jsonb_set(generation_context, '{sourceJobId}', to_jsonb($3::text), true),
+         uses_empty_history, NULL
+       FROM duty_roster_drafts
+       WHERE id = $1::uuid
+       RETURNING id::text AS id`,
+      [savedScale.draft.id, legacyOwnerlessSourceId, legacyOwnerlessSourceId],
+    );
+    assert.equal(legacyOwnerlessDraft.rowCount, 1);
+    await client.query(
+      `INSERT INTO duty_roster_draft_assignments (
+         draft_id, period_index, service_date, role, participant_source,
+         personnel_id, participant_ref, name_snapshot, rank_snapshot,
+         category_snapshot
+       )
+       SELECT
+         $2::uuid, period_index, service_date, role, participant_source,
+         personnel_id, participant_ref, name_snapshot, rank_snapshot,
+         category_snapshot
+       FROM duty_roster_draft_assignments
+       WHERE draft_id = $1::uuid`,
+      [savedScale.draft.id, legacyOwnerlessDraft.rows[0].id],
+    );
+    const legacyOwnerlessUserView = await getSavedGeneration(
+      legacyOwnerlessDraft.rows[0].id,
+      otherActorId,
+      false,
+    );
+    assert.equal(legacyOwnerlessUserView.ownerLabel, null);
+    assert.equal(legacyOwnerlessUserView.canEdit, false);
+    await assert.rejects(
+      () =>
+        transitionSavedGeneration({
+          id: legacyOwnerlessDraft.rows[0].id,
+          canManageAll: false,
+          toStatus: "in_review",
+          expectedVersion: 1,
+          idempotencyKey: randomUUID(),
+          observation: "Tentativa fictícia em geração sem proprietário.",
+          actorId: otherActorId,
+          actorLabel: "FICTÍCIO Outro usuário",
+        }),
+      SavedGenerationForbiddenError,
+    );
+    const administratorArchivedLegacyGeneration =
+      await transitionSavedGeneration({
+        id: legacyOwnerlessDraft.rows[0].id,
+        canManageAll: true,
+        toStatus: "archived",
+        expectedVersion: 1,
+        idempotencyKey: randomUUID(),
+        observation: "Arquivamento fictício de geração histórica.",
+        actorId: administratorId,
+        actorLabel: "FICTÍCIO Administrador de integração",
+      });
+    assert.equal(
+      administratorArchivedLegacyGeneration.draft.administrativeStatus,
+      "archived",
+    );
 
-    const continuityJob = makeContinuityJob();
-    const savedContinuity = await persistCompletedGenerationJob(continuityJob);
+    const continuityJob = makeContinuityJob(actorId);
+    const savedContinuity = await persistCompletedGenerationJob(
+      continuityJob,
+    );
     assert.equal(savedContinuity.created, true);
     assert.equal(savedContinuity.draft.kind, "continuity");
     assert.equal(savedContinuity.draft.mathematicalStatus, "MIXED");
@@ -206,6 +367,8 @@ test("rascunhos de escala e continuidade persistem isolados e idempotentes", asy
     assert.equal(savedContinuity.draft.serviceCount, 60);
     const recoveredContinuity = await getSavedGeneration(
       savedContinuity.draft.id,
+      actorId,
+      false,
     );
     assert.equal(recoveredContinuity.kind, "continuity");
     assert.deepEqual(recoveredContinuity.result, continuityJob.historyResult);
@@ -231,12 +394,32 @@ test("rascunhos de escala e continuidade persistem isolados e idempotentes", asy
     );
     assert.equal(recoveredContinuity.preparation.experimental, true);
     assert.equal(recoveredContinuity.preparation.snapshotIntegrity, true);
+    const administratorReviewedOtherUsersGeneration =
+      await transitionSavedGeneration({
+        id: savedContinuity.draft.id,
+        canManageAll: true,
+        toStatus: "in_review",
+        expectedVersion: 1,
+        idempotencyKey: randomUUID(),
+        observation: "Revisão fictícia administrativa de geração alheia.",
+        actorId: administratorId,
+        actorLabel: "FICTÍCIO Administrador de integração",
+      });
+    assert.equal(
+      administratorReviewedOtherUsersGeneration.draft.administrativeStatus,
+      "in_review",
+    );
+    assert.equal(
+      administratorReviewedOtherUsersGeneration.event.actorId,
+      administratorId,
+    );
 
     const auditActor = { actorId, actorLabel };
     await assert.rejects(
       () =>
         transitionSavedGeneration({
           id: savedScale.draft.id,
+          canManageAll: false,
           toStatus: "awaiting_approval",
           expectedVersion: 1,
           idempotencyKey: randomUUID(),
@@ -247,6 +430,7 @@ test("rascunhos de escala e continuidade persistem isolados e idempotentes", asy
     );
     const firstTransition = {
       id: savedScale.draft.id,
+      canManageAll: false,
       toStatus: "in_review" as const,
       expectedVersion: 1,
       idempotencyKey: randomUUID(),
@@ -276,6 +460,7 @@ test("rascunhos de escala e continuidade persistem isolados e idempotentes", asy
     const concurrent = await Promise.allSettled([
       transitionSavedGeneration({
         id: savedScale.draft.id,
+        canManageAll: false,
         toStatus: "awaiting_approval",
         expectedVersion: 2,
         idempotencyKey: randomUUID(),
@@ -284,6 +469,7 @@ test("rascunhos de escala e continuidade persistem isolados e idempotentes", asy
       }),
       transitionSavedGeneration({
         id: savedScale.draft.id,
+        canManageAll: false,
         toStatus: "awaiting_approval",
         expectedVersion: 2,
         idempotencyKey: randomUUID(),
@@ -302,7 +488,11 @@ test("rascunhos de escala e continuidade persistem isolados e idempotentes", asy
     assert.ok(
       rejectedConcurrent.reason instanceof SavedGenerationVersionConflictError,
     );
-    const waiting = await getSavedGeneration(savedScale.draft.id);
+    const waiting = await getSavedGeneration(
+      savedScale.draft.id,
+      actorId,
+      false,
+    );
     assert.equal(waiting.administrativeStatus, "awaiting_approval");
     assert.equal(waiting.mathematicalStatus, "FEASIBLE");
     assert.deepEqual(waiting.result, scaleJob.result);
@@ -322,6 +512,7 @@ test("rascunhos de escala e continuidade persistem isolados e idempotentes", asy
     );
     const archived = await transitionSavedGeneration({
       id: savedScale.draft.id,
+      canManageAll: false,
       toStatus: "archived",
       expectedVersion: 3,
       idempotencyKey: randomUUID(),
@@ -334,6 +525,7 @@ test("rascunhos de escala e continuidade persistem isolados e idempotentes", asy
       () =>
         transitionSavedGeneration({
           id: savedScale.draft.id,
+          canManageAll: false,
           toStatus: "in_review",
           expectedVersion: 4,
           idempotencyKey: randomUUID(),
@@ -344,14 +536,16 @@ test("rascunhos de escala e continuidade persistem isolados e idempotentes", asy
     );
 
     const overlappingDraft = await persistCompletedGenerationJob(
-      makeScaleJob(candidates),
+      makeScaleJob(candidates, undefined, actorId),
     );
     assert.equal(overlappingDraft.created, true);
     const overlappingSibling = await persistCompletedGenerationJob(
-      makeScaleJob(candidates),
+      makeScaleJob(candidates, undefined, actorId),
     );
     const overlappingDetail = await getSavedGeneration(
       overlappingSibling.draft.id,
+      actorId,
+      false,
     );
     assert.ok(overlappingDetail.preparation.periodConflictCount > 0);
     assert.ok(overlappingDetail.preparation.restConflictCount > 0);
@@ -375,10 +569,12 @@ test("rascunhos de escala e continuidade persistem isolados e idempotentes", asy
       /designações originais do rascunho são imutáveis/,
     );
 
-    const brokenJob = makeScaleJob(candidates, randomUUID());
-    await assert.rejects(() => persistCompletedGenerationJob(brokenJob));
-    const afterRollback = await listSavedGenerations();
-    assert.equal(afterRollback.length, 5);
+    const brokenJob = makeScaleJob(candidates, randomUUID(), actorId);
+    await assert.rejects(() =>
+      persistCompletedGenerationJob(brokenJob),
+    );
+    const afterRollback = await listSavedGenerations(actorId, false);
+    assert.equal(afterRollback.length, 6);
 
     const apiList = await listSavedGenerationsRoute(
       new Request("http://127.0.0.1/api/admin/scale-generation/saved", {
@@ -468,6 +664,7 @@ test("rascunhos de escala e continuidade persistem isolados e idempotentes", asy
 function makeScaleJob(
   candidates: SimulationCandidate[],
   missingAssignedId?: string,
+  createdBy = randomUUID(),
 ): GenerationJob {
   const counts = candidates.map((candidate) => ({
     id: candidate.id,
@@ -540,6 +737,7 @@ function makeScaleJob(
   const now = new Date().toISOString();
   return {
     id: randomUUID(),
+    createdBy,
     status: "completed",
     createdAt: now,
     updatedAt: now,
@@ -547,7 +745,7 @@ function makeScaleJob(
   };
 }
 
-function makeContinuityJob(): GenerationJob {
+function makeContinuityJob(createdBy: string): GenerationJob {
   const startDate = "2026-11-13";
   const members = Array.from({ length: 16 }, (_, index) => ({
     id: `synthetic-${String(index + 1).padStart(2, "0")}`,
@@ -628,6 +826,7 @@ function makeContinuityJob(): GenerationJob {
   const now = new Date().toISOString();
   return {
     id: randomUUID(),
+    createdBy,
     status: "completed",
     createdAt: now,
     updatedAt: now,

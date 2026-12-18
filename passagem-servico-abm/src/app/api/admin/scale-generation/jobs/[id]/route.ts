@@ -1,6 +1,12 @@
-import { getGenerationJob } from "@/lib/duty-rosters/generation-jobs";
+import {
+  getGenerationJob,
+  toPublicGenerationJob,
+} from "@/lib/duty-rosters/generation-jobs";
 import { requirePortalPermission } from "@/lib/auth/guard";
-import { portalPermissions } from "@/lib/auth/permissions";
+import {
+  hasPortalPermission,
+  portalPermissions,
+} from "@/lib/auth/permissions";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -22,5 +28,14 @@ export async function GET(request: Request, context: RouteContext) {
       { status: 404 },
     );
   }
-  return Response.json({ data: job });
+  if (
+    !hasPortalPermission(access.role, portalPermissions.dutyRoster.manageAll) &&
+    job.createdBy !== access.id
+  ) {
+    return Response.json(
+      { error: "Sua conta só pode consultar a própria geração." },
+      { status: 403 },
+    );
+  }
+  return Response.json({ data: toPublicGenerationJob(job) });
 }

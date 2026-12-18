@@ -36,7 +36,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     const { id } = await context.params;
     if (!isUuid(id)) return Response.json({ error: "UUID inválido." }, { status: 400 });
     const input = parsePersonnelInput(await readJson(request));
-    return Response.json({ data: await savePersonnel(input, id) });
+    return Response.json({ data: await savePersonnel(input, access, id) });
   } catch (error) {
     return apiErrorResponse(error);
   }

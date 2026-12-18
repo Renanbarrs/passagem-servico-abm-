@@ -65,9 +65,13 @@ export default function DutyRosterWorkspace() {
     useState<SimulationResult | null>(null);
   const [savedRevision, setSavedRevision] = useState(0);
   const { data: session } = authClient.useSession();
-  const canManageRoster = hasPortalPermission(
+  const canGenerateRoster = hasPortalPermission(
     session?.user.role,
     portalPermissions.dutyRoster.generate,
+  );
+  const canManageManualRoster = hasPortalPermission(
+    session?.user.role,
+    portalPermissions.dutyRoster.manageManual,
   );
   const officers = usePersonnelOptions({
     date: selectedDate,
@@ -168,6 +172,7 @@ export default function DutyRosterWorkspace() {
   }
 
   function beginEditing() {
+    if (!canManageManualRoster) return;
     setDraft(
       selectedRoster
         ? {
@@ -196,6 +201,7 @@ export default function DutyRosterWorkspace() {
   }
 
   async function saveRoster() {
+    if (!canManageManualRoster) return;
     const participantError = validateDutyRosterParticipants(draft);
     if (participantError) {
       setError(participantError);
@@ -315,6 +321,7 @@ export default function DutyRosterWorkspace() {
   }
 
   async function removeRoster() {
+    if (!canManageManualRoster) return;
     setSaving(true);
     setError("");
     setFeedback("");
@@ -346,16 +353,18 @@ export default function DutyRosterWorkspace() {
           {portalRoleLabel(session?.user.role)}
         </p>
         <p className="mt-1 text-sm leading-6 text-amber-900">
-          O servidor verifica permissões em cada operação. Designações manuais
-          ficam neste navegador; gerações salvas são rascunhos fictícios no
-          PostgreSQL local, sem publicação ou contabilização oficial.
+          Designações manuais ficam no localStorage deste navegador e só podem
+          ser alteradas pelo Administrador nesta interface. Esse bloqueio não
+          substitui autorização no servidor; gerações salvas são rascunhos
+          fictícios no PostgreSQL local, sem publicação ou contabilização
+          oficial.
         </p>
       </section>
 
       {error ? <Message kind="error">{error}</Message> : null}
       {feedback ? <Message kind="success">{feedback}</Message> : null}
 
-      {canManageRoster ? (
+      {canGenerateRoster ? (
         <>
           <ContinuitySimulation onSaved={refreshSavedGenerations} />
           <ScheduleGenerator
@@ -485,7 +494,7 @@ export default function DutyRosterWorkspace() {
                   {formatDate(selectedDate)}
                 </h2>
               </div>
-              {canManageRoster && !isEditing ? (
+              {canManageManualRoster && !isEditing ? (
                 <button
                   className="min-h-10 rounded-lg bg-[#356cf0] px-3 text-xs font-bold text-white hover:bg-[#245bde] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
                   onClick={beginEditing}
@@ -496,7 +505,7 @@ export default function DutyRosterWorkspace() {
               ) : null}
             </div>
 
-            {isEditing && canManageRoster ? (
+            {isEditing && canManageManualRoster ? (
               <RosterEditor
                 draft={draft}
                 onChange={setDraft}
@@ -516,7 +525,7 @@ export default function DutyRosterWorkspace() {
                   Nenhuma designação cadastrada para esta data.
                 </p>
                 <p className="mt-1 text-xs leading-5 text-slate-500">
-                  {canManageRoster
+                  {canManageManualRoster
                     ? "Use “Cadastrar designação” para adicionar os dados fictícios."
                     : "Se necessário, informe os participantes manualmente na Passagem de Serviço."}
                 </p>

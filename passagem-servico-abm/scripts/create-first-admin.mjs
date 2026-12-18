@@ -100,7 +100,7 @@ try {
       "--name",
       name,
       "--role",
-      "portal_admin",
+      "administrator",
     ],
     {
       cwd: process.cwd(),
@@ -111,6 +111,53 @@ try {
   if (result.error) throw result.error;
   if (result.status !== 0) {
     throw new Error("A CLI Better Auth não conseguiu criar a conta inicial.");
+  }
+
+  const createdAccount = await client.query(
+    "SELECT id::text AS id FROM portal_auth_users WHERE lower(email) = $1",
+    [email],
+  );
+  if (createdAccount.rowCount !== 1) {
+    throw new Error("A conta inicial não pôde ser confirmada no PostgreSQL.");
+  }
+  const accountId = createdAccount.rows[0].id;
+  try {
+    await client.query(
+      `INSERT INTO portal_account_audit_events (
+         target_user_id, action, actor_kind, actor_label, before_data, after_data
+       ) VALUES (
+         $1::uuid, 'created', 'system', 'system:bootstrap', NULL,
+         $2::jsonb
+       )`,
+      [
+        accountId,
+        JSON.stringify({
+          role: "administrator",
+          active: true,
+          personnelId: null,
+        }),
+      ],
+    );
+  } catch (error) {
+    try {
+      await client.query(
+        "DELETE FROM portal_auth_users WHERE id = $1::uuid",
+        [accountId],
+      );
+    } catch (cleanupError) {
+      console.error(
+        "Falha ao compensar a conta inicial após erro de auditoria:",
+        cleanupError instanceof Error ? cleanupError.name : "erro não identificado",
+      );
+      throw new Error(
+        "A auditoria do bootstrap falhou e a conta não pôde ser compensada.",
+      );
+    }
+    throw new Error(
+      error instanceof Error
+        ? `A auditoria do bootstrap falhou; a conta foi removida: ${error.message}`
+        : "A auditoria do bootstrap falhou; a conta foi removida.",
+    );
   }
 } finally {
   if (lockAcquired) {

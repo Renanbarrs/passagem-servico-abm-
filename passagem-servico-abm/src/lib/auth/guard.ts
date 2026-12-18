@@ -4,6 +4,7 @@ import { getAuth } from "@/lib/auth";
 import { getPortalTrustedOrigins } from "@/lib/auth/config";
 import {
   hasPortalPermission,
+  isPortalRole,
   type PortalPermission,
 } from "@/lib/auth/permissions";
 import { isLocalDevelopmentAdminEnabled } from "@/lib/personnel/admin-access";
@@ -42,7 +43,10 @@ export async function requirePortalPermission(
     );
   }
 
-  if (!hasPortalPermission(session.user.role, permission)) {
+  if (
+    !isPortalRole(session.user.role) ||
+    !hasPortalPermission(session.user.role, permission)
+  ) {
     return Response.json(
       { error: "Sua conta não tem permissão para esta operação." },
       { status: 403 },

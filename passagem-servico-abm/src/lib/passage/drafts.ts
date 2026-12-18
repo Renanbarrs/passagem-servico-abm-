@@ -13,7 +13,9 @@ import { InputValidationError, isUuid } from "@/lib/personnel/validation";
 import {
   collectPassageDraftPersonnelReferences,
   parseServicePassageDraftData,
+  parseServicePassageDraftRequestData,
 } from "@/lib/passage/draft-validation";
+import { resolvePassageDraftPersonnelSnapshots } from "@/lib/passage/personnel-snapshots";
 import { getPassageFinalizationWarnings } from "@/lib/passage/finalization-validation";
 import {
   serviceVehicles,
@@ -22,9 +24,13 @@ import type {
   FinalizedServicePassageSummary,
   ServicePassageDraft,
   ServicePassageDraftData,
+  ServicePassageDraftRequestData,
   ServicePassageDraftSummary,
 } from "@/lib/passage/draft-types";
-import { stableStringifyPassageDraftData } from "@/lib/passage/draft-types";
+import {
+  stableStringifyPassageDraftRequestData,
+  toServicePassageDraftRequestData,
+} from "@/lib/passage/draft-types";
 import { parseNonNegativeSafeInteger } from "@/lib/passage/validation";
 
 const draftSummarySelect = `
@@ -35,6 +41,7 @@ const draftSummarySelect = `
     d.created_at AS "createdAt",
     d.updated_at AS "updatedAt",
     d.finalized_at AS "finalizedAt",
+    d.created_by AS "createdBy",
     sp.id AS "servicePassageId",
     NULLIF(d.data #>> '{generalData,startDate}', '') AS "startDate",
     NULLIF(d.data #>> '{generalData,endDate}', '') AS "endDate",
@@ -135,6 +142,7 @@ export type FinalizeServicePassageDraftResult = {
 export async function listServicePassageDrafts(
   actorId: string,
   canReadAll: boolean,
+  canEditAll: boolean,
 ): Promise<ServicePassageDraftSummary[]> {
   if (!isUuid(actorId)) throw new ServicePassageDraftForbiddenError();
   const pool = getPersonnelPool();
@@ -147,7 +155,9 @@ export async function listServicePassageDrafts(
        LIMIT 100`,
       [canReadAll, actorId],
     );
-    return result.rows.map(toSummary);
+    return result.rows.map((row) =>
+      toSummary(row, canEditAll || row.createdBy === actorId),
+    );
   } catch (error) {
     throwDatabaseError(error);
   }
@@ -179,6 +189,7 @@ export async function getServicePassageDraft(
   id: string,
   actorId: string,
   canReadAll: boolean,
+  canEditAll: boolean,
 ): Promise<ServicePassageDraft> {
   if (!isUuid(id)) throw new ServicePassageDraftNotFoundError();
   if (!isUuid(actorId)) throw new ServicePassageDraftForbiddenError();
@@ -194,7 +205,7 @@ export async function getServicePassageDraft(
     if (!canReadAll && row.createdBy !== actorId) {
       throw new ServicePassageDraftForbiddenError();
     }
-    return toDraft(row);
+    return toDraft(row, canEditAll || row.createdBy === actorId);
   } catch (error) {
     throwDatabaseError(error);
   }
@@ -211,8 +222,10 @@ export async function createServicePassageDraft(input: {
   ) {
     throw new InputValidationError("A identidade ou chave idempotente é inválida.");
   }
-  const data = parseServicePassageDraftData(input.data);
-  const creationPayloadHash = hashPayload(data);
+  const requestData = parseServicePassageDraftRequestData(input.data);
+  const creationPayloadHash = hashPayload(
+    toServicePassageDraftRequestData(requestData),
+  );
   const pool = getPersonnelPool();
   const client = await connectClient(pool);
   let transactionStarted = false;
@@ -220,6 +233,10 @@ export async function createServicePassageDraft(input: {
   try {
     await client.query("BEGIN");
     transactionStarted = true;
+    const data = await resolvePassageDraftPersonnelSnapshots(
+      client,
+      requestData,
+    );
     const inserted = await client.query<{ id: string }>(
       `INSERT INTO service_passage_drafts (
          created_by,
@@ -241,7 +258,7 @@ export async function createServicePassageDraft(input: {
     if (inserted.rowCount === 1) {
       const id = inserted.rows[0].id;
       await replacePersonnelReferences(client, id, data);
-      const draft = await selectDraft(client, id);
+      const draft = await selectDraft(client, id, true);
       await client.query("COMMIT");
       transactionStarted = false;
       return { draft, created: true, replayed: false };
@@ -261,7 +278,7 @@ export async function createServicePassageDraft(input: {
     if (existing.rows[0].creationPayloadHash !== creationPayloadHash) {
       throw new ServicePassageDraftIdempotencyConflictError();
     }
-    const draft = await selectDraft(client, existing.rows[0].id);
+    const draft = await selectDraft(client, existing.rows[0].id, true);
     await client.query("COMMIT");
     transactionStarted = false;
     return { draft, created: false, replayed: true };
@@ -276,6 +293,7 @@ export async function createServicePassageDraft(input: {
 export async function updateServicePassageDraft(input: {
   id: string;
   actorId: string;
+  canEditAll: boolean;
   expectedVersion: number;
   data: unknown;
 }): Promise<UpdateServicePassageDraftResult> {
@@ -284,7 +302,7 @@ export async function updateServicePassageDraft(input: {
   if (!Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1) {
     throw new InputValidationError("A versão esperada do rascunho é inválida.");
   }
-  const data = parseServicePassageDraftData(input.data);
+  const requestData = parseServicePassageDraftRequestData(input.data);
   const pool = getPersonnelPool();
   const client = await connectClient(pool);
   let transactionStarted = false;
@@ -307,7 +325,7 @@ export async function updateServicePassageDraft(input: {
       [input.id],
     );
     if (current.rowCount !== 1) throw new ServicePassageDraftNotFoundError();
-    if (current.rows[0].createdBy !== input.actorId) {
+    if (!input.canEditAll && current.rows[0].createdBy !== input.actorId) {
       throw new ServicePassageDraftForbiddenError();
     }
     if (current.rows[0].status === "finalized") {
@@ -317,6 +335,10 @@ export async function updateServicePassageDraft(input: {
       throw new ServicePassageDraftVersionConflictError();
     }
 
+    const data = await resolvePassageDraftPersonnelSnapshots(
+      client,
+      requestData,
+    );
     const updated = await client.query(
       `UPDATE service_passage_drafts
        SET data = $2::jsonb,
@@ -332,7 +354,7 @@ export async function updateServicePassageDraft(input: {
       throw new ServicePassageDraftVersionConflictError();
     }
     await replacePersonnelReferences(client, input.id, data);
-    const draft = await selectDraft(client, input.id);
+    const draft = await selectDraft(client, input.id, true);
     await client.query("COMMIT");
     transactionStarted = false;
     return { draft, replayed: false };
@@ -347,6 +369,7 @@ export async function updateServicePassageDraft(input: {
 export async function finalizeServicePassageDraft(input: {
   id: string;
   actorId: string;
+  canEditAll: boolean;
   expectedVersion: number;
 }): Promise<FinalizeServicePassageDraftResult> {
   if (!isUuid(input.id)) throw new ServicePassageDraftNotFoundError();
@@ -380,7 +403,7 @@ export async function finalizeServicePassageDraft(input: {
     );
     if (current.rowCount !== 1) throw new ServicePassageDraftNotFoundError();
     const row = current.rows[0];
-    if (row.createdBy !== input.actorId) {
+    if (!input.canEditAll && row.createdBy !== input.actorId) {
       throw new ServicePassageDraftForbiddenError();
     }
 
@@ -388,7 +411,7 @@ export async function finalizeServicePassageDraft(input: {
       if (row.draftVersion !== input.expectedVersion + 1) {
         throw new ServicePassageDraftFinalizationConflictError();
       }
-      const replayedDraft = await selectDraft(client, input.id);
+      const replayedDraft = await selectDraft(client, input.id, false);
       if (!replayedDraft.servicePassageId) {
         throw new DatabaseUnavailableError();
       }
@@ -439,7 +462,7 @@ export async function finalizeServicePassageDraft(input: {
       throw new ServicePassageDraftVersionConflictError();
     }
 
-    const draft = await selectDraft(client, input.id);
+    const draft = await selectDraft(client, input.id, false);
     if (draft.servicePassageId !== passageId) {
       throw new DatabaseUnavailableError();
     }
@@ -755,6 +778,7 @@ function getPersonnelSnapshot(
 async function selectDraft(
   client: PoolClient,
   id: string,
+  canEdit = false,
 ): Promise<ServicePassageDraft> {
   const result = await client.query<DraftRow>(
     `${draftDetailSelect}
@@ -762,12 +786,13 @@ async function selectDraft(
     [id],
   );
   if (result.rowCount !== 1) throw new ServicePassageDraftNotFoundError();
-  return toDraft(result.rows[0]);
+  return toDraft(result.rows[0], canEdit);
 }
 
 type DraftSummaryRow = QueryResultRow & {
   id: string;
   status: "draft" | "finalized";
+  createdBy: string;
   draftVersion: number;
   createdAt: Date | string;
   updatedAt: Date | string;
@@ -782,10 +807,14 @@ type DraftRow = DraftSummaryRow & {
   data: unknown;
 };
 
-function toSummary(row: DraftSummaryRow): ServicePassageDraftSummary {
+function toSummary(
+  row: DraftSummaryRow,
+  canEdit: boolean,
+): ServicePassageDraftSummary {
   return {
     id: row.id,
     status: row.status,
+    canEdit,
     draftVersion: row.draftVersion,
     createdAt: new Date(row.createdAt).toISOString(),
     updatedAt: new Date(row.updatedAt).toISOString(),
@@ -802,7 +831,7 @@ function toSummary(row: DraftSummaryRow): ServicePassageDraftSummary {
 function toFinalizedSummary(
   row: DraftSummaryRow,
 ): FinalizedServicePassageSummary {
-  const summary = toSummary(row);
+  const summary = toSummary(row, false);
   if (
     summary.status !== "finalized" ||
     !summary.finalizedAt ||
@@ -813,14 +842,15 @@ function toFinalizedSummary(
   return {
     ...summary,
     status: "finalized",
+    canEdit: false,
     finalizedAt: summary.finalizedAt,
     servicePassageId: summary.servicePassageId,
   };
 }
 
-function toDraft(row: DraftRow): ServicePassageDraft {
+function toDraft(row: DraftRow, canEdit: boolean): ServicePassageDraft {
   return {
-    ...toSummary(row),
+    ...toSummary(row, canEdit),
     data: parseServicePassageDraftData(row.data),
   };
 }
@@ -847,7 +877,7 @@ async function rollback(client: PoolClient, started: boolean) {
   }
 }
 
-function hashPayload(data: ServicePassageDraftData) {
+function hashPayload(data: ServicePassageDraftRequestData) {
   const secret = process.env.BETTER_AUTH_SECRET;
   if (!secret || secret.length < 32) {
     throw new DatabaseConfigurationError(
@@ -855,7 +885,7 @@ function hashPayload(data: ServicePassageDraftData) {
     );
   }
   return createHmac("sha256", secret)
-    .update(stableStringifyPassageDraftData(data))
+    .update(stableStringifyPassageDraftRequestData(data))
     .digest("hex");
 }
 

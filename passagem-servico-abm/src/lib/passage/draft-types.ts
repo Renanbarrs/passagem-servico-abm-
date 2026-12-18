@@ -3,6 +3,8 @@ import type {
 } from "@/components/alterations-data-form";
 import type {
   FuelingDataDraft,
+  FuelingDraft,
+  ValidatedFueling,
 } from "@/components/fueling-data-form";
 import type { GeneralData } from "@/components/general-data-form";
 import type {
@@ -20,11 +22,44 @@ export type ServicePassageDraftData = {
   alterations: AlterationsDraftData;
 };
 
+type GeneralDataRequest = Omit<
+  GeneralData,
+  | "officerFullName"
+  | "officerRank"
+  | "officerCategory"
+  | "auxiliaryFullName"
+  | "auxiliaryRank"
+  | "auxiliaryCategory"
+  | "driverFullName"
+  | "driverRank"
+  | "driverCategory"
+>;
+
+type FuelingSnapshotFields =
+  | "responsibleFullName"
+  | "responsibleRank"
+  | "responsibleCategory";
+
+type FuelingDraftRequest = Omit<FuelingDraft, FuelingSnapshotFields>;
+type ValidatedFuelingRequest = Omit<ValidatedFueling, FuelingSnapshotFields>;
+
+export type ServicePassageDraftRequestData = Omit<
+  ServicePassageDraftData,
+  "generalData" | "fuelings"
+> & {
+  generalData: GeneralDataRequest;
+  fuelings: Omit<FuelingDataDraft, "current" | "entries"> & {
+    current: FuelingDraftRequest;
+    entries: ValidatedFuelingRequest[];
+  };
+};
+
 export type ServicePassageDraftStatus = "draft" | "finalized";
 
 export type ServicePassageDraftSummary = {
   id: string;
   status: ServicePassageDraftStatus;
+  canEdit: boolean;
   draftVersion: number;
   createdAt: string;
   updatedAt: string;
@@ -37,6 +72,7 @@ export type ServicePassageDraftSummary = {
 
 export type FinalizedServicePassageSummary = ServicePassageDraftSummary & {
   status: "finalized";
+  canEdit: false;
   finalizedAt: string;
   servicePassageId: string;
 };
@@ -45,8 +81,54 @@ export type ServicePassageDraft = ServicePassageDraftSummary & {
   data: ServicePassageDraftData;
 };
 
+export function toServicePassageDraftRequestData(
+  data: ServicePassageDraftData,
+): ServicePassageDraftRequestData {
+  const generalData = omitFields(data.generalData, [
+    "officerFullName",
+    "officerRank",
+    "officerCategory",
+    "auxiliaryFullName",
+    "auxiliaryRank",
+    "auxiliaryCategory",
+    "driverFullName",
+    "driverRank",
+    "driverCategory",
+  ] as const);
+  if (data.generalData.officerId) generalData.officerName = "";
+  if (data.generalData.auxiliaryId) generalData.auxiliaryName = "";
+  if (data.generalData.driverId) generalData.driverName = "";
+  const withoutFuelingSnapshots = <T extends FuelingDraft | ValidatedFueling>(
+    fueling: T,
+  ) => {
+    const request = omitFields(fueling, [
+      "responsibleFullName",
+      "responsibleRank",
+      "responsibleCategory",
+    ] as const);
+    if (fueling.responsibleId) request.responsible = "";
+    return request;
+  };
+
+  return {
+    ...data,
+    generalData,
+    fuelings: {
+      ...data.fuelings,
+      current: withoutFuelingSnapshots(data.fuelings.current),
+      entries: data.fuelings.entries.map(withoutFuelingSnapshots),
+    },
+  };
+}
+
 export function stableStringifyPassageDraftData(
   value: ServicePassageDraftData,
+): string {
+  return stableStringify(value);
+}
+
+export function stableStringifyPassageDraftRequestData(
+  value: ServicePassageDraftRequestData,
 ): string {
   return stableStringify(value);
 }
@@ -64,4 +146,13 @@ function stableStringify(value: unknown): string {
     return `{${entries.join(",")}}`;
   }
   return JSON.stringify(value) ?? "null";
+}
+
+function omitFields<T extends object, K extends keyof T>(
+  value: T,
+  fields: readonly K[],
+): Omit<T, K> {
+  const result = { ...value };
+  for (const field of fields) Reflect.deleteProperty(result, field);
+  return result;
 }

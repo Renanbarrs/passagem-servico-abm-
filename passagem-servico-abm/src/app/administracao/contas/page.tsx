@@ -8,7 +8,7 @@ export const instant = false;
 
 export default async function AccountManagementPage() {
   await connection();
-  await requirePortalPagePermission(portalPermissions.accounts.manage);
+  await requirePortalPagePermission(portalPermissions.accounts.read);
   return (
     <PortalShell>
       <AccountManagement />

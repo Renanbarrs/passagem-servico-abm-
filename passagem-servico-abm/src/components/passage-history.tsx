@@ -126,8 +126,9 @@ export default function PassageHistory() {
       <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-950 sm:text-sm">
         Esta tela mostra rascunhos e registros finalizados somente no
         PostgreSQL local; não é um histórico oficial. Passagens finalizadas
-        ficam em modo somente leitura. A consulta exibe até 100 registros
-        recentes de cada tipo permitidos para sua conta.
+        ficam em modo somente leitura. Rascunhos próprios são editáveis;
+        rascunhos de outras contas ficam em consulta, salvo para Administrador.
+        A consulta exibe até 100 registros recentes de cada tipo.
       </p>
 
       <section
@@ -269,11 +270,11 @@ export default function PassageHistory() {
                         ) : null}
                       </div>
                       <Link
-                        aria-label={`Reabrir rascunho do serviço ${formatServicePeriod(draft.startDate, draft.endDate)}`}
+                        aria-label={`${draft.canEdit ? "Reabrir" : "Consultar"} rascunho do serviço ${formatServicePeriod(draft.startDate, draft.endDate)}`}
                         className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#18345d] px-4 py-2 text-sm font-semibold text-[#18345d] hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#356cf0]"
                         href={`/nova-passagem?draftId=${encodeURIComponent(draft.id)}`}
                       >
-                        Reabrir rascunho
+                        {draft.canEdit ? "Reabrir rascunho" : "Consultar rascunho"}
                       </Link>
                     </article>
                   </li>
@@ -408,6 +409,7 @@ function hasSummaryFields(
   return (
     isRecord(value) &&
     typeof value.id === "string" &&
+    typeof value.canEdit === "boolean" &&
     typeof value.draftVersion === "number" &&
     typeof value.createdAt === "string" &&
     typeof value.updatedAt === "string" &&

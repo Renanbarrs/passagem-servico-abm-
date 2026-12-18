@@ -6,18 +6,27 @@ import type {
   AccountPersonnelOption,
   PortalAccount,
 } from "@/lib/auth/accounts";
-import { isPortalRole, portalRoleLabel, type PortalRole } from "@/lib/auth/permissions";
+import {
+  hasPortalPermission,
+  isPortalRole,
+  portalPermissions,
+  portalRoleLabel,
+  type PortalRole,
+} from "@/lib/auth/permissions";
 
 type AccountDraft = Pick<PortalAccount, "active" | "personnelId" | "role">;
 
 const roleOptions: PortalRole[] = [
-  "portal_admin",
-  "scale_manager",
-  "viewer",
+  "administrator",
+  "user",
 ];
 
 export default function AccountManagement() {
   const { data: session } = authClient.useSession();
+  const canManage = hasPortalPermission(
+    session?.user.role,
+    portalPermissions.accounts.manage,
+  );
   const [accounts, setAccounts] = useState<PortalAccount[]>([]);
   const [personnel, setPersonnel] = useState<AccountPersonnelOption[]>([]);
   const [drafts, setDrafts] = useState<Record<string, AccountDraft>>({});
@@ -25,7 +34,7 @@ export default function AccountManagement() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [passwordConfirmation, setPasswordConfirmation] = useState("");
-  const [role, setRole] = useState<PortalRole>("viewer");
+  const [role, setRole] = useState<PortalRole>("user");
   const [personnelId, setPersonnelId] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -36,7 +45,9 @@ export default function AccountManagement() {
     let active = true;
     Promise.all([
       fetchData("/api/admin/accounts"),
-      fetchData("/api/admin/accounts/personnel-options"),
+      canManage
+        ? fetchData("/api/admin/accounts/personnel-options")
+        : Promise.resolve([]),
     ])
       .then(([accountData, personnelData]) => {
         if (!active) return;
@@ -80,10 +91,11 @@ export default function AccountManagement() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [canManage]);
 
   async function createAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!canManage) return;
     setError("");
     setMessage("");
     if (password !== passwordConfirmation) {
@@ -125,7 +137,7 @@ export default function AccountManagement() {
       setEmail("");
       setPassword("");
       setPasswordConfirmation("");
-      setRole("viewer");
+      setRole("user");
       setPersonnelId("");
       setMessage("Conta criada no PostgreSQL local.");
     } catch (cause) {
@@ -151,6 +163,7 @@ export default function AccountManagement() {
   }
 
   async function saveAccount(id: string) {
+    if (!canManage) return;
     const draft = drafts[id];
     if (!draft) return;
     setSaving(true);
@@ -202,12 +215,13 @@ export default function AccountManagement() {
           Contas de acesso
         </h1>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-          Contas são independentes do cadastro de militares. A associação é
-          opcional e guarda somente o UUID; não cria nem duplica dados
-          cadastrais. Desativar uma conta revoga suas sessões.
+          Contas são independentes do cadastro de militares. Todos podem
+          consultar contas e vínculos; somente Administrador pode criar ou
+          alterar perfis, vínculos e estado ativo.
         </p>
       </header>
 
+      {canManage ? (
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <h2 className="text-lg font-bold text-[#17233a]">Criar conta local</h2>
         <p className="mt-1 text-xs leading-5 text-slate-600">
@@ -267,7 +281,7 @@ export default function AccountManagement() {
             />
           </label>
           <label className="text-xs font-semibold text-slate-700">
-            Perfil provisório
+            Perfil de desenvolvimento
             <select
               className={fieldClass}
               onChange={(event) => {
@@ -308,6 +322,12 @@ export default function AccountManagement() {
           </div>
         </form>
       </section>
+      ) : (
+        <p className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950">
+          Modo de consulta. O perfil Usuário pode visualizar as contas e os
+          vínculos, mas não pode alterá-los.
+        </p>
+      )}
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -377,13 +397,13 @@ export default function AccountManagement() {
                     </span>
                   </div>
 
-                  {draft ? (
+                  {canManage && draft ? (
                     <div className="mt-3 grid gap-3 sm:grid-cols-3">
                       <label className="text-xs font-semibold text-slate-700">
                         Perfil
                         <select
                           className={fieldClass}
-                          disabled={saving || (isCurrentAccount && account.role === "portal_admin")}
+                          disabled={saving || (isCurrentAccount && account.role === "administrator")}
                           onChange={(event) => {
                             if (isPortalRole(event.target.value)) {
                               updateDraft(account.id, "role", event.target.value);
@@ -442,7 +462,11 @@ export default function AccountManagement() {
                         </button>
                       </div>
                     </div>
-                  ) : null}
+                  ) : (
+                    <p className="mt-3 text-xs text-slate-600">
+                      Perfil: {portalRoleLabel(account.role)}
+                    </p>
+                  )}
 
                   <p className="mt-2 text-[10px] text-slate-500">
                     Militar vinculado:{" "}

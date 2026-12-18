@@ -173,10 +173,12 @@ verificações atuais no fim deste README.
 
 A migração `0007_experimental_roster_decisions.sql` acrescenta decisões
 append-only, sem mudar os estados administrativos existentes. Depois de um
-rascunho chegar a `awaiting_approval`, somente `portal_admin` pode registrar
+rascunho chegar a `awaiting_approval`, a conta autorizada pode registrar
 aprovação ou rejeição **na simulação**, com justificativa, identidade
-autenticada, chave idempotente e versões do rascunho/resultado. Gestores
-podem revisar e solicitar decisão; usuários `viewer` só consultam.
+autenticada, chave idempotente e versões do rascunho/resultado. A validação
+histórica da Etapa 15 usou `portal_admin`, `scale_manager` e `viewer`; esses
+perfis foram substituídos na Fase 2 pelos perfis técnicos `administrator` e
+`user`, com edição limitada à autoria.
 
 Antes de aprovar, o servidor reavalia integridade do snapshot, origem e
 vínculo dos participantes, conflitos de período/descanso e alterações no
@@ -196,7 +198,9 @@ fictício isolado. O administrador aprovou um rascunho `FEASIBLE`; após
 reiniciar a instância, o estado, a decisão e os eventos foram recuperados.
 Um segundo rascunho com conflitos teve a aprovação bloqueada e foi rejeitado
 na simulação. A conta `viewer` não viu os botões e recebeu HTTP 403 ao tentar
-a mesma API. O teste confirmou cookies `HttpOnly`/`SameSite=Lax` sem
+a mesma API. Esse resultado registra a matriz histórica da Etapa 15, anterior
+à consolidação dos perfis na Fase 2. O teste confirmou cookies
+`HttpOnly`/`SameSite=Lax` sem
 atributo `Domain`: a instância usou `127.0.0.1`, separado do host
 `localhost` da aplicação existente.
 
@@ -258,15 +262,16 @@ A tela informa que lista até 100 rascunhos recentes.
 
 **Reabrir rascunho** navega para `/nova-passagem?draftId=<UUID>`. O
 formulário carrega os dados pela API de detalhe existente, mantém os campos
-editáveis e permite salvar uma nova versão. Cada conta continua editando
-somente os próprios rascunhos; `portal_admin` pode consultar os de outras
-contas, sem editá-los. Isso não cria histórico oficial de serviços
-finalizados nem altera o modelo do banco.
+editáveis e permite salvar uma nova versão. Atualmente, ambos os perfis
+consultam todos os rascunhos; `user` edita somente os próprios, enquanto
+`administrator` pode editar qualquer rascunho ainda aberto. Isso não cria
+histórico oficial de serviços finalizados nem altera o modelo do banco.
 
 ### Finalização local da Passagem (Etapa 18)
 
-O proprietário pode finalizar somente o próprio rascunho depois que o
-servidor revalida os campos e a conferência exige confirmação explícita. A
+O proprietário pode finalizar o próprio rascunho depois que o servidor
+revalida os campos e a conferência exige confirmação explícita; o perfil
+`administrator` também pode finalizar rascunhos editáveis de outras contas. A
 finalização grava, em uma transação, o cabeçalho em `service_passages`, as
 viaturas, abastecimentos, ocorrências, providências e referências UUID com
 snapshots em tabelas relacionadas. O rascunho JSONB é mantido, ligado ao
@@ -276,9 +281,9 @@ continua somente para leitura após recarregar.
 A validação exige nomes preenchidos para Auxiliar e Condutor e limita
 litros a três casas decimais e valor/saldo a duas, bloqueando a finalização
 sem arredondar valores silenciosamente.
-O `/historico` lista até 100 registros finalizados locais em seção separada,
-respeitando proprietário e administrador; a consulta abre a passagem somente
-para leitura. Isso não cria histórico oficial.
+O `/historico` lista até 100 registros finalizados locais em seção separada.
+Ambos os perfis podem consultá-los; registros finalizados permanecem somente
+para leitura para todos. Isso não cria histórico oficial.
 
 Essa operação é estritamente de desenvolvimento local, com dados fictícios.
 Não publica nem finaliza oficialmente um serviço, não atualiza K/B e não
@@ -289,11 +294,12 @@ estão implementadas. A migração aditiva
 desenvolvimento; os registros e contas usados no teste de navegador ficaram
 somente em schema temporário.
 
-Na validação pelo navegador, uma conta fictícia `viewer` finalizou o próprio
-rascunho. Após recarregar, o registro completo e o estado somente para leitura
+Na validação histórica da Etapa 18, uma conta fictícia do antigo perfil
+`viewer` finalizou o próprio rascunho. Esse nome técnico foi substituído na
+Fase 2. Após recarregar, o registro completo e o estado somente para leitura
 foram recuperados; a API rejeitou a edição comum com HTTP 409. Repetir a
-finalização retornou o mesmo registro. Os testes também confirmaram que um
-administrador não finaliza rascunhos alheios, que itens parcialmente
+finalização retornou o mesmo registro. Os testes também confirmaram que
+itens parcialmente
 preenchidos bloqueiam a operação, e que os snapshots/UUIDs foram persistidos.
 O schema temporário foi removido e as contagens do schema público não mudaram.
 
@@ -361,11 +367,41 @@ Depois, com autorização, a migração 0009 foi aplicada ao PostgreSQL local
 `portal_abm_dev`; ela alterou o schema, mas não inseriu registros. O limite
 atual de 100 rascunhos permanece.
 
-Validação da Etapa 18 (10/12/2026): lint, TypeScript, 53 testes de domínio,
-4 testes de integração PostgreSQL e build passaram. No navegador, uma conta
-fictícia `viewer` finalizou o próprio rascunho. Após recarregar, o registro
+Validação histórica da Etapa 18 (10/12/2026): lint, TypeScript, 53 testes de
+domínio, 4 testes de integração PostgreSQL e build passaram. No navegador,
+uma conta fictícia do antigo perfil `viewer` finalizou o próprio rascunho.
+Após recarregar, o registro
 completo e o estado somente para leitura foram recuperados; a API rejeitou a
 edição comum com HTTP 409, e repetir a finalização retornou o mesmo registro.
 Os testes também confirmaram o bloqueio de itens parcialmente preenchidos,
 autorização do proprietário, snapshots/UUIDs e ausência de comprovantes
 persistidos. Correções administrativas auditadas continuam pendentes.
+
+### Fase 2 — integridade e permissões
+
+Os perfis técnicos atuais são `administrator` e `user`. A migração
+`0010_phase2_integrity_permissions.sql` mapeia os valores históricos,
+acrescenta propriedade às gerações salvas sem atribuir autoria aos registros
+antigos e cria auditoria de contas. Ambos os perfis consultam os registros;
+Usuário edita/finaliza apenas rascunhos próprios e Administrador pode editar/
+finalizar qualquer rascunho aberto. Passagens finalizadas são somente
+leitura para todos. Contas, vínculos e cadastro de militares só são
+alterados por Administrador.
+
+Os snapshots de militares da Passagem são resolvidos no servidor por UUID,
+na criação e na atualização. A auditoria registra a conta autenticada e o
+perfil; ações de bootstrap usam ator explícito de sistema. Criação de conta
+compensa uma falha da transação do Portal e as atualizações de vínculo,
+perfil e estado ativo/inativo são transacionais.
+
+QIS, Avisos e designações manuais de Escalas continuam no `localStorage`,
+sem conversão dos dados. Como não há autoria local confiável, Usuário
+consulta e somente Administrador pode alterar esses registros pela
+interface. Isso não é autorização de servidor nem publicação oficial.
+
+A migração 0010 foi validada em PostgreSQL descartável, mas não foi aplicada
+ao banco local `portal_abm_dev`; antes de aplicar, é necessário revisar o
+bloqueio de vínculos conta–militar duplicados. Lint, typecheck com `.next`
+regenerado, 54 testes de domínio, 4 testes de integração em PostgreSQL
+descartável e build passaram. Nenhum arquivo Python foi alterado; não houve
+commit, push, merge, PR, migração local ou início da Fase 3.

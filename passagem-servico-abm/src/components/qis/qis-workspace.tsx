@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import ParticipantSearch from "@/components/participant-search";
+import { authClient } from "@/lib/auth-client";
+import { isPortalAdministrator, portalRoleLabel } from "@/lib/auth/permissions";
 import { usePersonnelOptions } from "@/lib/personnel/use-personnel-options";
 import {
   createActivityRow,
@@ -28,7 +30,6 @@ import {
   type Weekday,
 } from "@/lib/qis/types";
 
-type DemoRole = "user" | "admin";
 type ActivityField = keyof QisActivity;
 const calendarWeekdays = [
   { short: "D", full: "domingo" },
@@ -45,7 +46,6 @@ export default function QisWorkspace() {
   const [schedules, setSchedules] = useState<QisSchedule[]>([]);
   const [unsavedDraft, setUnsavedDraft] = useState<QisSchedule | null>(null);
   const [selectedId, setSelectedId] = useState("");
-  const [role, setRole] = useState<DemoRole>("user");
   const [editingContent, setEditingContent] = useState<QisContent | null>(null);
   const [editingScheduleId, setEditingScheduleId] = useState("");
   const [signedPdfName, setSignedPdfName] = useState("");
@@ -55,6 +55,8 @@ export default function QisWorkspace() {
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [conflictingScheduleId, setConflictingScheduleId] = useState("");
+  const { data: session } = authClient.useSession();
+  const canManageQis = isPortalAdministrator(session?.user.role);
   const responsibleOptions = usePersonnelOptions({
     date: editingContent?.periodStart ?? "",
   });
@@ -113,21 +115,19 @@ export default function QisWorkspace() {
   );
   const isEditing =
     Boolean(editingContent) && editingScheduleId === selectedSchedule?.id;
-  const visibleSchedules =
-    role === "admin"
-      ? schedules
-      : schedules.filter((schedule) => schedule.publishedVersions.length > 0);
+  const visibleSchedules = schedules;
   const adminSchedules = unsavedDraft
     ? [...schedules, unsavedDraft]
     : schedules;
 
   const displayedContent =
     displayedVersion?.content ??
-    (role === "admin" && selectedSchedule?.status === "draft"
+    (selectedSchedule?.status === "draft"
       ? selectedSchedule.content
       : latestVersion?.content);
 
   async function persist(schedule: QisSchedule, message: string) {
+    if (!canManageQis) return false;
     setSaving(true);
     setError("");
     setFeedback("");
@@ -188,6 +188,7 @@ export default function QisWorkspace() {
   }
 
   function beginEditing(schedule: QisSchedule) {
+    if (!canManageQis) return;
     const latestPublishedVersion = schedule.publishedVersions.reduce<
       QisSchedule["publishedVersions"][number] | null
     >(
@@ -211,6 +212,7 @@ export default function QisWorkspace() {
   }
 
   function createDraft() {
+    if (!canManageQis) return;
     const now = new Date().toISOString();
     const draft: QisSchedule = {
       id: crypto.randomUUID(),
@@ -237,6 +239,7 @@ export default function QisWorkspace() {
   }
 
   async function saveDraft() {
+    if (!canManageQis) return;
     if (!selectedSchedule || !editingContent) return;
 
     const periodError = validateQisPeriod(editingContent);
@@ -282,6 +285,7 @@ export default function QisWorkspace() {
   }
 
   async function publishDraft() {
+    if (!canManageQis) return;
     if (!selectedSchedule || !editingContent) return;
     const validationMessage = validateQisForPublication(
       editingContent,
@@ -366,54 +370,18 @@ export default function QisWorkspace() {
     setConflictingScheduleId("");
   }
 
-  function changeRole(nextRole: DemoRole) {
-    setRole(nextRole);
-    setConflictingScheduleId("");
-    setError("");
-    setFeedback("");
-
-    if (nextRole === "user") {
-      const firstPublished = schedules.find(
-        (schedule) => schedule.publishedVersions.length > 0,
-      );
-      setSelectedId(firstPublished?.id ?? "");
-      setSelectedVersion(null);
-    } else if (!schedules.some((schedule) => schedule.id === selectedId)) {
-      setSelectedId(schedules[0]?.id ?? "");
-    }
-  }
-
   return (
     <div className="space-y-5">
       <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
         <p className="text-sm font-bold text-amber-950">
-          Protótipo local — sem autenticação ou publicação oficial
+          QIS demonstrativo — armazenamento local
         </p>
         <p className="mt-1 text-sm leading-6 text-amber-900">
-          A alternância abaixo serve apenas para testar as telas. Qualquer
-          pessoa com acesso ao navegador pode escolher a simulação de
-          administrador. Os rascunhos e versões ficam no armazenamento local
-          deste navegador; não há banco conectado.
+          Perfil atual: {portalRoleLabel(session?.user.role)}. Os dados e
+          rascunhos permanecem no localStorage deste navegador, sem publicação
+          oficial. Somente Administrador pode alterar os registros; esse
+          bloqueio de interface não substitui autorização no servidor.
         </p>
-        <fieldset className="mt-4">
-          <legend className="text-xs font-bold uppercase tracking-wide text-amber-950">
-            Simulação de perfil
-          </legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <RoleOption
-              checked={role === "user"}
-              disabled={isEditing || saving}
-              label="Usuário da ABM — consulta"
-              onChange={() => changeRole("user")}
-            />
-            <RoleOption
-              checked={role === "admin"}
-              disabled={isEditing || saving}
-              label="Administrador — demonstração"
-              onChange={() => changeRole("admin")}
-            />
-          </div>
-        </fieldset>
       </section>
 
       {error ? (
@@ -439,7 +407,7 @@ export default function QisWorkspace() {
         </p>
       ) : (
         <>
-          {role === "admin" ? (
+          {canManageQis ? (
             <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div className="min-w-0 flex-1">
@@ -498,13 +466,13 @@ export default function QisWorkspace() {
             </section>
           ) : null}
 
-          {role === "user" && visibleSchedules.length > 0 ? (
+          {!canManageQis && visibleSchedules.length > 0 ? (
             <section className="rounded-2xl border border-slate-200 bg-white p-4">
               <label
                 className="text-xs font-bold uppercase tracking-wide text-slate-600"
                 htmlFor="qis-published-record"
               >
-                QIS publicados disponíveis
+                QIS e rascunhos locais disponíveis
               </label>
               <select
                 className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
@@ -518,15 +486,17 @@ export default function QisWorkspace() {
                       getLatestPublishedContent(schedule) ??
                         schedule.content,
                     )}{" "}
-                    · versão{" "}
-                    {schedule.version}
+                    ·{" "}
+                    {schedule.status === "draft"
+                      ? "Rascunho local"
+                      : `versão ${schedule.version}`}
                   </option>
                 ))}
               </select>
             </section>
           ) : null}
 
-          {isEditing && selectedSchedule && editingContent ? (
+          {canManageQis && isEditing && selectedSchedule && editingContent ? (
             <QisEditor
               conflictingSchedule={conflictingSchedule ?? null}
               content={editingContent}
@@ -604,7 +574,7 @@ export default function QisWorkspace() {
           ) : (
             <PublishedView
               content={displayedContent}
-              isAdmin={role === "admin"}
+              isAdmin={canManageQis}
               latestVersion={latestVersion}
               schedule={selectedSchedule}
               selectedVersion={displayedVersion?.version ?? null}
@@ -953,32 +923,6 @@ function formatWeekPeriod(
   content: Pick<QisContent, "periodStart" | "periodEnd">,
 ) {
   return `${formatDate(content.periodStart)} a ${formatDate(content.periodEnd)}`;
-}
-
-function RoleOption({
-  checked,
-  disabled,
-  label,
-  onChange,
-}: {
-  checked: boolean;
-  disabled: boolean;
-  label: string;
-  onChange: () => void;
-}) {
-  return (
-    <label className={`inline-flex min-h-10 items-center gap-2 rounded-lg border border-amber-300 bg-white px-3 text-xs font-semibold text-slate-800 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue-500 ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}>
-      <input
-        checked={checked}
-        className="accent-[#356cf0]"
-        disabled={disabled}
-        name="qis-demo-role"
-        onChange={onChange}
-        type="radio"
-      />
-      {label}
-    </label>
-  );
 }
 
 function StatusBadge({ status }: { status: QisSchedule["status"] }) {
@@ -1514,24 +1458,30 @@ function PublishedView({
     return (
       <EmptyState>
         {isAdmin
-          ? "Este rascunho não foi publicado. Você pode editá-lo na simulação de administrador."
-          : "Não há QIS publicado para consulta. Rascunhos não são exibidos para Usuários da ABM."}
+          ? "Este rascunho não foi publicado. Você pode editá-lo nesta demonstração."
+          : "O conteúdo deste rascunho local não está disponível para consulta."}
       </EmptyState>
     );
   }
 
   const version =
-    schedule.publishedVersions.find(
-      (item) => item.version === selectedVersion,
-    ) ?? latestVersion;
+    selectedVersion === null
+      ? schedule.status === "published"
+        ? latestVersion
+        : null
+      : schedule.publishedVersions.find(
+          (item) => item.version === selectedVersion,
+        ) ?? null;
 
   return (
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:px-6">
         <div className="min-w-0 flex-1">
           <h2 className="font-bold text-[#17233a]">
-            {isAdmin && schedule.status === "draft"
-              ? "Prévia do rascunho"
+            {schedule.status === "draft"
+              ? isAdmin
+                ? "Prévia do rascunho"
+                : "Rascunho local — somente leitura"
               : "Rotina semanal"}
           </h2>
           <p className="mt-1 text-sm text-slate-600">

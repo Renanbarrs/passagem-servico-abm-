@@ -6,10 +6,14 @@ import { getGenerationJob } from "@/lib/duty-rosters/generation-jobs";
 import {
   listSavedGenerations,
   persistCompletedGenerationJob,
+  SavedGenerationOwnershipConflictError,
 } from "@/lib/duty-rosters/saved-generations";
 import { InputValidationError } from "@/lib/personnel/validation";
 import { requirePortalPermission } from "@/lib/auth/guard";
-import { portalPermissions } from "@/lib/auth/permissions";
+import {
+  hasPortalPermission,
+  portalPermissions,
+} from "@/lib/auth/permissions";
 
 const jobIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -22,7 +26,13 @@ export async function GET(request: Request) {
   if (access instanceof Response) return access;
 
   try {
-    return Response.json({ data: await listSavedGenerations() });
+    const canManageAll = hasPortalPermission(
+      access.role,
+      portalPermissions.dutyRoster.manageAll,
+    );
+    return Response.json({
+      data: await listSavedGenerations(access.id, canManageAll),
+    });
   } catch (error) {
     return apiErrorResponse(error);
   }
@@ -57,6 +67,22 @@ export async function POST(request: Request) {
         { status: 404 },
       );
     }
+    if (!job.createdBy) {
+      return Response.json(
+        { error: "A tarefa não tem proprietário autenticado e não pode ser salva." },
+        { status: 409 },
+      );
+    }
+    const canManageAll = hasPortalPermission(
+      access.role,
+      portalPermissions.dutyRoster.manageAll,
+    );
+    if (!canManageAll && job.createdBy !== access.id) {
+      return Response.json(
+        { error: "Usuários só podem salvar a própria geração." },
+        { status: 403 },
+      );
+    }
     if (job.status !== "completed") {
       return Response.json(
         { error: "Só é possível salvar uma tarefa de geração concluída." },
@@ -70,6 +96,9 @@ export async function POST(request: Request) {
       { status: saved.created ? 201 : 200 },
     );
   } catch (error) {
+    if (error instanceof SavedGenerationOwnershipConflictError) {
+      return Response.json({ error: error.message }, { status: 409 });
+    }
     return apiErrorResponse(error);
   }
 }

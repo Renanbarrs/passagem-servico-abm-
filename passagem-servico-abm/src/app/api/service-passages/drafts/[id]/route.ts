@@ -17,7 +17,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 export async function GET(request: Request, context: RouteContext) {
   const access = await requirePortalPermission(
     request,
-    portalPermissions.servicePassage.readOwn,
+    portalPermissions.servicePassage.readAll,
   );
   if (access instanceof Response) return access;
 
@@ -30,12 +30,12 @@ export async function GET(request: Request, context: RouteContext) {
   }
 
   try {
-    const canReadAll = hasPortalPermission(
+    const canEditAll = hasPortalPermission(
       access.role,
-      portalPermissions.servicePassage.readAll,
+      portalPermissions.servicePassage.updateAll,
     );
     return Response.json({
-      data: await getServicePassageDraft(id, access.id, canReadAll),
+      data: await getServicePassageDraft(id, access.id, true, canEditAll),
     });
   } catch (error) {
     if (
@@ -73,6 +73,10 @@ export async function PUT(request: Request, context: RouteContext) {
     const result = await updateServicePassageDraft({
       id,
       actorId: access.id,
+      canEditAll: hasPortalPermission(
+        access.role,
+        portalPermissions.servicePassage.updateAll,
+      ),
       expectedVersion: body.expectedVersion,
       data: body.data,
     });

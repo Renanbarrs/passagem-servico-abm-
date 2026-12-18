@@ -4,6 +4,7 @@ import {
 } from "@/lib/personnel/api";
 import {
   getSavedGeneration,
+  SavedGenerationForbiddenError,
   SavedGenerationIdempotencyConflictError,
   SavedGenerationNotFoundError,
   SavedGenerationTransitionError,
@@ -15,7 +16,10 @@ import {
   isUuid,
 } from "@/lib/personnel/validation";
 import { requirePortalPermission } from "@/lib/auth/guard";
-import { portalPermissions } from "@/lib/auth/permissions";
+import {
+  hasPortalPermission,
+  portalPermissions,
+} from "@/lib/auth/permissions";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -39,10 +43,19 @@ export async function GET(request: Request, context: RouteContext) {
   }
 
   try {
-    return Response.json({ data: await getSavedGeneration(id) });
+    const canManageAll = hasPortalPermission(
+      access.role,
+      portalPermissions.dutyRoster.manageAll,
+    );
+    return Response.json({
+      data: await getSavedGeneration(id, access.id, canManageAll),
+    });
   } catch (error) {
     if (error instanceof SavedGenerationNotFoundError) {
       return Response.json({ error: error.message }, { status: 404 });
+    }
+    if (error instanceof SavedGenerationForbiddenError) {
+      return Response.json({ error: error.message }, { status: 403 });
     }
     return apiErrorResponse(error);
   }
@@ -79,6 +92,10 @@ export async function PATCH(request: Request, context: RouteContext) {
     }
     const result = await transitionSavedGeneration({
       id,
+      canManageAll: hasPortalPermission(
+        access.role,
+        portalPermissions.dutyRoster.manageAll,
+      ),
       toStatus: body.toStatus,
       expectedVersion: body.expectedVersion,
       idempotencyKey: body.idempotencyKey,
@@ -93,6 +110,9 @@ export async function PATCH(request: Request, context: RouteContext) {
   } catch (error) {
     if (error instanceof SavedGenerationNotFoundError) {
       return Response.json({ error: error.message }, { status: 404 });
+    }
+    if (error instanceof SavedGenerationForbiddenError) {
+      return Response.json({ error: error.message }, { status: 403 });
     }
     if (
       error instanceof SavedGenerationTransitionError ||

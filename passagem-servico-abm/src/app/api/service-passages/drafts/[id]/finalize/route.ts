@@ -1,5 +1,8 @@
 import { requirePortalPermission } from "@/lib/auth/guard";
-import { portalPermissions } from "@/lib/auth/permissions";
+import {
+  hasPortalPermission,
+  portalPermissions,
+} from "@/lib/auth/permissions";
 import {
   finalizeServicePassageDraft,
   ServicePassageDraftFinalizationConflictError,
@@ -40,6 +43,10 @@ export async function POST(request: Request, context: RouteContext) {
     const result = await finalizeServicePassageDraft({
       id,
       actorId: access.id,
+      canEditAll: hasPortalPermission(
+        access.role,
+        portalPermissions.servicePassage.updateAll,
+      ),
       expectedVersion: body.expectedVersion,
     });
     return Response.json({

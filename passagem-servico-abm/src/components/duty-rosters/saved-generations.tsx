@@ -200,6 +200,8 @@ export default function SavedGenerations({
                 </span>
                 <span className="mt-1 block text-xs text-slate-600">
                   Salvo em {formatTimestamp(item.savedAt)} ·{" "}
+                  {item.ownerLabel ?? "sem proprietário histórico"} ·{" "}
+                  {item.canEdit ? "editável pela sua conta" : "somente leitura"} ·{" "}
                   {item.serviceCount} designações · status matemático{" "}
                   {item.mathematicalStatus} · fase certificada{" "}
                   {item.lastCertifiedPhase}
@@ -230,10 +232,10 @@ export default function SavedGenerations({
       ) : null}
       {detail ? (
         <SavedGenerationDetailView
-          canArchive={canArchive}
+          canArchive={canArchive && detail.canEdit}
           canAudit={canAudit}
-          canDecide={canDecide}
-          canReview={canReview}
+          canDecide={canDecide && detail.canEdit}
+          canReview={canReview && detail.canEdit}
           detail={detail}
           events={events}
           onAdministrativeUpdate={() => {
@@ -349,6 +351,8 @@ function isSavedGenerationSummary(
   return (
     isRecord(value) &&
     typeof value.id === "string" &&
+    typeof value.canEdit === "boolean" &&
+    (value.ownerLabel === null || typeof value.ownerLabel === "string") &&
     typeof value.sourceJobId === "string" &&
     Number.isInteger(value.resultVersion) &&
     Number(value.resultVersion) >= 1 &&

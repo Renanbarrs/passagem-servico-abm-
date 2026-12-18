@@ -65,14 +65,16 @@ por Frota, Patrimônio e Pessoal também podem ser registradas. O botão
 local; a lista permite reabrir e continuar um rascunho. A conferência
 revalida no navegador e no servidor os dados gerais, viaturas,
 abastecimentos, ocorrências e providências. O proprietário pode finalizar
-o próprio rascunho após confirmação explícita; uma transação cria o registro
-completo em `service_passages` e tabelas relacionadas, registra autor/data e
-marca o rascunho como finalizado. A operação é idempotente e a edição comum
-fica bloqueada, inclusive após recarregar a página. Este estado existe
-somente no desenvolvimento local; não é finalização, publicação ou
-autoridade institucional. Cada conta edita e finaliza somente os próprios
-rascunhos; `portal_admin` pode consultar todos, mas não finaliza os de
-terceiros. Correções administrativas auditadas ainda não estão disponíveis.
+o próprio rascunho após confirmação explícita; o perfil `administrator`
+também pode finalizar rascunhos ainda abertos de outras contas. Uma transação
+cria o registro completo em `service_passages` e tabelas relacionadas,
+registra autor/data e marca o rascunho como finalizado. A operação é
+idempotente e a edição comum fica bloqueada, inclusive após recarregar a
+página. Este estado existe somente no desenvolvimento local; não é
+finalização, publicação ou autoridade institucional. `user` consulta tudo e
+edita/finaliza somente rascunhos próprios; `administrator` pode editar
+qualquer rascunho ainda aberto. Registros finalizados são somente leitura
+para todos. Correções administrativas auditadas ainda não estão disponíveis.
 Os dados legados de `localStorage` não são convertidos e comprovantes não
 são enviados nem armazenados.
 
@@ -100,8 +102,9 @@ registros no schema público.
 A rota `Escalas de Serviço` oferece calendário mensal, consulta por data e
 cadastro manual demonstrativo de Oficial de Dia, Auxiliar de Dia,
 Condutor e observações. As designações ficam no `localStorage` deste
-navegador; a tela exige uma conta local do Portal, sem representar acesso
-institucional. A antiga alternância demonstrativa de perfil foi removida.
+navegador; como não têm proprietário confiável, somente Administrador pode
+alterá-las nesta interface. O bloqueio local não substitui autorização de
+servidor. A antiga alternância demonstrativa de perfil foi removida.
 Auxiliar e Condutor não podem ter o mesmo UUID na designação manual. A
 data inicial da Nova Passagem consulta a designação local e preenche
 sugestões editáveis quando houver registro.
@@ -144,10 +147,11 @@ limitações e próximos passos.
 
 O mural `/avisos` permite criar, editar, excluir e fixar publicações
 fictícias dos tipos Aviso e Determinação, além de pesquisar e filtrar os
-registros locais. O anexo é apenas selecionado localmente para demonstrar
-o formulário; o arquivo não é enviado ou guardado. Usuários autenticados
-no desenvolvimento local podem testar as ações; as publicações continuam
-demonstrativas e não têm autorização institucional.
+registros locais. Como os registros locais não têm proprietário confiável,
+somente Administrador pode alterá-los nesta interface; Usuário consulta.
+O anexo é apenas selecionado localmente para demonstrar o formulário; o
+arquivo não é enviado ou guardado. O mural continua demonstrativo, sem
+autorização de servidor nem publicação institucional.
 
 Os campos que identificam um militar consultam o cadastro central no
 PostgreSQL local, com filtros de categoria, habilitação e, em Escalas,
@@ -164,15 +168,19 @@ navegador. A Passagem persiste rascunhos e registros finalizados somente no
 ambiente local; Escalas persiste rascunhos e decisões experimentais. Nada
 disso equivale a publicação ou registro institucional. Better Auth e
 PostgreSQL estão configurados apenas para desenvolvimento; os perfis
-`portal_admin`, `scale_manager` e `viewer` são provisórios, não os perfis
-institucionais previstos. O Histórico da Passagem lista rascunhos e
+técnicos atuais são `administrator` e `user`. A migração 0010 mapeia os
+nomes históricos `portal_admin`, `scale_manager` e `viewer`; ela ainda não
+foi aplicada ao banco local. Esses perfis não são os perfis institucionais
+previstos. O Histórico da Passagem lista rascunhos e
 passagens finalizadas somente no ambiente local; o histórico oficial de
 serviços finalizados ainda não existe.
 
 As migrações `0001`–`0009` foram aplicadas ao PostgreSQL local
 `portal_abm_dev`. A migração 0009 acrescenta finalização relacional somente
-local; os testes de integração também aplicam as migrações em schemas
-temporários fictícios.
+local. A migração `0010_phase2_integrity_permissions.sql` foi criada e
+validada em banco/schema descartável; não foi aplicada ao PostgreSQL local.
+Os testes de integração também aplicam as migrações em schemas temporários
+fictícios.
 A migração 0008 guarda rascunhos parciais em
 `service_passage_drafts`, separado das tabelas de passagens completas; o
 schema público continua sem passagens, rascunhos de Passagem, contas ou

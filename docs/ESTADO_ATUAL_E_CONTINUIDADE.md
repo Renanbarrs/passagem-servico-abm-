@@ -26,7 +26,7 @@ React, TypeScript e Tailwind CSS.
 | Área | Existe hoje | Limite importante |
 |---|---|---|
 | Início e navegação | Página inicial e shell compartilhado responsivo | Não são indicadores operacionais oficiais |
-| Passagem de Serviço | Formulário de cinco etapas; rascunhos persistem e podem ser pesquisados/reabertos; o proprietário também pode finalizá-los como registros locais relacionais | Sem finalização institucional, correções administrativas auditadas, comprovantes privados ou histórico oficial |
+| Passagem de Serviço | Formulário de cinco etapas; ambos os perfis consultam tudo; Usuário edita/finaliza rascunhos próprios e Administrador pode editar/finalizar qualquer rascunho aberto | Finalizados são somente leitura para todos; sem finalização institucional, correções administrativas auditadas, comprovantes privados ou histórico oficial |
 | QIS (`/qis`) | Editor semanal e rascunhos locais; responsável selecionado no cadastro central | Login compartilhado é local; sem PDF assinado integrado ou publicação oficial |
 | Escalas (`/escalas`) | Calendário e designações manuais locais; gerador experimental assíncrono; rascunhos e simulações fictícias persistidos no PostgreSQL local | Revisão exige sessão e permissão; resultados continuam rascunhos, sem publicação, K/B oficial ou histórico de execuções |
 | Avisos (`/avisos`) | Mural local; responsável pela publicação selecionado no cadastro central | Login local; anexos não são enviados nem persistidos; publicação não é oficial |
@@ -51,7 +51,8 @@ institucional; Escalas é experimental; QIS e Avisos são locais; relatórios,
 comprovantes privados e controles institucionais faltam.
 
 Na Etapa 18, o proprietário pode finalizar o próprio rascunho após
-revalidação no servidor e confirmação explícita. A operação cria em transação
+revalidação no servidor e confirmação explícita; o Administrador também pode
+finalizar qualquer rascunho ainda aberto. A operação cria em transação
 o registro completo em `service_passages` e tabelas relacionadas, mantém o
 snapshot JSONB, salva referências UUID/snapshots e bloqueia edição comum,
 inclusive após recarregar. Isso continua sendo somente desenvolvimento local,
@@ -62,9 +63,9 @@ temporários. A aplicação da migração não criou registros no schema públic
 A conferência exige nomes não vazios para Auxiliar e Condutor e rejeita,
 antes da gravação, precisão superior a três casas em litros e duas em valor
 ou saldo, sem arredondamento silencioso.
-O Histórico também lista passagens finalizadas localmente em seção separada,
-com acesso somente para leitura e o mesmo filtro de proprietário/administrador;
-isso não cria histórico oficial.
+O Histórico também lista passagens finalizadas localmente em seção separada.
+Ambos os perfis podem consultá-las; todos veem esses registros somente para
+leitura. Isso não cria histórico oficial.
 
 Antes de mexer numa tela, confirme no código o comportamento atual. Não
 infira que uma rota, componente ou requisito descrito aqui já existe.
@@ -354,11 +355,13 @@ seções das Etapas 14–16.
   oferecem logout. O proxy protege as páginas e todas as APIs administrativas
   verificam sessão e permissão no servidor. As APIs administrativas nativas
   do plugin Better Auth não ficam expostas diretamente.
-- Perfis provisórios: `portal_admin`, `scale_manager` e `viewer`. O mapa de
-  permissões é por operação: consultar/administrar militares, consultar e
-  gerar simulações, revisar/arquivar rascunhos, consultar auditoria e
-  administrar contas. Não existe permissão de publicação. Esses perfis não
-  representam os perfis institucionais nem delegam autoridade.
+- Perfis técnicos atuais de desenvolvimento: `administrator` e `user`.
+  A migração 0010 mapeia `portal_admin` para `administrator` e
+  `scale_manager`/`viewer` para `user`; os nomes antigos abaixo aparecem
+  somente em registros históricos e não são mais aceitos como perfis vigentes.
+  Usuários consultam tudo e editam apenas rascunhos próprios; Administradores
+  editam qualquer rascunho aberto. Nenhum desses perfis concede autoridade
+  institucional ou permissão de publicação.
 - `/administracao/contas` permite criar contas, definir perfil, ativar/
   inativar e associar opcionalmente um UUID. A associação nesta fase
   aceita somente militares fictícios ativos. A senha inicial é tratada pelo
@@ -381,13 +384,15 @@ seções das Etapas 14–16.
   permissões negadas, associação, rate limit, auditoria autenticada e
   bloqueio CSRF. Lint, TypeScript, build, 35 testes de domínio, 4 testes
   de integração PostgreSQL e `auth check schema` passaram.
+- A validação de navegador registrada nesta etapa é histórica: na época,
+  antes da migração 0010, uma conta `viewer` não viu as áreas administrativas
+  e recebeu HTTP 403 nas APIs de administração. Hoje esse perfil foi
+  substituído por `user`; não use o resultado histórico como matriz atual.
 - No navegador, em schema temporário separado e só com dados fictícios,
   foram validados login, identidade no shell, criação de conta e associação
   ao cadastro, abertura de rascunho `FEASIBLE`, transição para revisão e
   auditoria identificada. Após reiniciar o Next.js, a sessão, a conta, o
-  rascunho e o evento foram recuperados. Uma conta `viewer` não viu as áreas
-  administrativas e recebeu HTTP 403 nas APIs de administração; logout
-  também foi verificado.
+  rascunho e o evento foram recuperados. Logout também foi verificado.
 - O schema temporário do navegador foi removido após o teste. No banco
   público local permaneceram 17 militares, 3 rascunhos, 100 designações e
   os 3 eventos antigos `development_local` sem ator. Nenhuma conta foi
@@ -400,11 +405,13 @@ seções das Etapas 14–16.
   Ela cria uma decisão imutável por rascunho, com resultado da simulação,
   justificativa, ator autenticado, versão do rascunho/resultado, chave
   idempotente e snapshot de prontidão. Não altera registros anteriores.
-- O novo endpoint de decisão só aceita rascunhos em `awaiting_approval` e
-  exige a permissão `duty_roster:decide_experimental`, concedida apenas a
-  `portal_admin`. Gestor pode revisar/solicitar decisão; `viewer` só consulta.
-  A decisão não é uma transição de estado administrativo: `awaiting_approval`
-  permanece separado de `approved`/`rejected` na simulação.
+- Registro histórico da Etapa 15 (antes da Fase 2): o endpoint de decisão
+  só aceitava rascunhos em `awaiting_approval` e concedia
+  `duty_roster:decide_experimental` apenas a `portal_admin`; `scale_manager`
+  podia revisar e `viewer` só consultar. A migração 0010 substituiu esses
+  perfis: hoje `user` pode editar/decidir apenas sobre gerações próprias e
+  `administrator` pode fazê-lo sobre qualquer geração editável. A decisão
+  continua separada do estado administrativo `awaiting_approval`.
 - A aprovação experimental é bloqueada se o snapshot estiver inconsistente,
   houver conflito de período/descanso ou se participantes do cadastro central
   tiverem sido alterados desde a geração. Origem dos participantes, vínculo,
@@ -466,9 +473,10 @@ seções das Etapas 14–16.
   rascunhos, não de histórico oficial.
 - A criação usa uma chave idempotente associada ao hash do payload. A edição
   exige a versão esperada e grava em transação; concorrência desatualizada
-  retorna 409. As operações exigem sessão e permissão no servidor. Política
-  provisória de desenvolvimento: cada conta pode criar/ler/editar os próprios
-  rascunhos; `portal_admin` pode ler todos, mas não editar os de terceiros.
+  retorna 409. A política descrita na validação original da Etapa 16 foi
+  substituída na Fase 2: ambos os perfis consultam todos os rascunhos,
+  `user` edita/finaliza apenas os próprios e `administrator` pode editar/
+  finalizar qualquer rascunho aberto. Finalizados são imutáveis para ambos.
 - O estado permanece `draft`. Não há finalização oficial, escrita em
   `service_passages`, publicação, anexos privados, relatórios ou efeitos
   sobre outros módulos.
@@ -510,13 +518,16 @@ seções das Etapas 14–16.
 Há uma migração PostgreSQL inicial em
 `passagem-servico-abm/database/migrations/0001_service_passages.sql`.
 As migrações `0001` a `0009` foram aplicadas no banco local de
-desenvolvimento. A terceira adiciona o catálogo de postos e graduações por
+desenvolvimento. A migração `0010_phase2_integrity_permissions.sql` foi
+criada e validada somente em banco/schema descartável; não foi aplicada ao
+PostgreSQL local. A terceira adiciona o catálogo de postos e graduações por
 categoria; a quarta persiste rascunhos experimentais e designações; a quinta
 acrescenta revisão administrativa e auditoria; a sexta cria as tabelas
 Better Auth e a associação de conta a militar; a sétima registra decisões
 experimentais imutáveis sem produzir efeitos oficiais; a oitava persiste
 rascunhos parciais da Passagem em tabelas separadas; a nona acrescenta os
-vínculos da finalização relacional local. O formulário de
+vínculos da finalização relacional local; a décima consolida perfis,
+propriedade de gerações e auditoria. O formulário de
 habilitações não pede vigência. O Compose local usa uma porta loopback e um
 banco com nome fixo. Ainda não há autenticação institucional, políticas RLS,
 armazenamento de arquivos ou backups configurados.
@@ -682,8 +693,9 @@ Uma instrução curta para iniciar a próxima conversa:
 - A validação foi feita em `http://127.0.0.1:3001`, com Better Auth e
   `PGOPTIONS` limitados ao schema temporário
   `test_passage_history_9e63a99392fc4bbea561156763a57886`. Foram usadas
-  três contas fictícias (`portal_admin` e dois `viewer`), três militares e
-  105 rascunhos. O schema e os dados foram removidos ao final.
+  três contas fictícias (`portal_admin` e dois `viewer`, perfis técnicos
+  históricos substituídos pela Fase 2), três militares e 105 rascunhos. O
+  schema e os dados foram removidos ao final.
 - `/historico` sem sessão redirecionou com HTTP 307 para `/login`; a API de
   lista sem sessão respondeu 401. Usuário A viu 100 dos seus 102 rascunhos;
   B viu somente os seus dois. O administrador viu os rascunhos de A, B e
@@ -726,3 +738,59 @@ Uma instrução curta para iniciar a próxima conversa:
   alterações locais foram preservadas; nenhuma foi descartada. Não houve
   `git add`, commit, push, reset, restore, clean ou stash, e `.env`/
   `.env.local` não foram alterados.
+
+### Fase 2 — integridade e permissões (14/12/2026)
+
+- Os perfis técnicos foram consolidados em `administrator` e `user`.
+  `0010_phase2_integrity_permissions.sql` mapeia `portal_admin` para
+  `administrator` e `scale_manager`/`viewer` para `user`, altera o default,
+  protege a unicidade do vínculo conta–militar e acrescenta autoria das
+  gerações salvas. Registros antigos de Escalas sem autoria permanecem sem
+  proprietário; somente Administrador pode editá-los.
+- A matriz é aplicada no servidor: ambos os perfis consultam todos os
+  registros e históricos; Usuário cria/edita/finaliza apenas rascunhos
+  próprios; Administrador pode editar/finalizar qualquer rascunho aberto.
+  Registros finalizados da Passagem são somente leitura para ambos.
+  Contas, vínculos e cadastro central só podem ser alterados pelo
+  Administrador. Usuário também pode revisar/decidir sobre suas próprias
+  gerações; registros alheios são recusados pela API.
+- A Passagem envia UUIDs e dados do formulário; snapshots de nome, nome
+  completo, posto/graduação e categoria são resolvidos pelo servidor na
+  criação e atualização. Divergências de snapshot, UUID inexistente,
+  militar inativo ou incompatibilidade de função são recusados. Testes
+  confirmaram adulteração de nome/posto/categoria, UUID ausente e
+  atualização do snapshot depois de mudança no cadastro central.
+- Criação de conta usa compensação para a escrita Better Auth fora da
+  transação do Portal. Vínculo, perfil, estado ativo/inativo e auditoria
+  de atualização são gravados atomicamente. Testes em PostgreSQL
+  descartável injetaram falhas após a primeira escrita e confirmaram
+  rollback/ausência de conta órfã ou sessão revogada parcialmente.
+- Auditoria de militares e contas registra ator autenticado com UUID,
+  perfil, rótulo e vínculo com militar quando disponível. O bootstrap usa
+  o ator explícito `system:bootstrap`; nenhum ator foi inferido para eventos
+  antigos.
+- QIS, Avisos e designações manuais de Escalas permanecem em
+  `localStorage`, sem conversão de dados. Como os registros locais não têm
+  autoria confiável, Usuário consulta em modo somente leitura e apenas
+  Administrador vê controles de alteração. Esse bloqueio é somente da
+  interface e não é autorização de servidor; a migração para armazenamento
+  compartilhado continua fora desta fase.
+- `0010_phase2_integrity_permissions.sql` foi aplicada somente em
+  PostgreSQL descartável e em schemas temporários dos testes. Não foi
+  aplicada ao PostgreSQL local `portal_abm_dev`; dados e `.env`/
+  `.env.local` locais não foram alterados. Antes de futura aplicação,
+  revisar o bloqueio preventivo para vínculos conta–militar duplicados.
+- O código atual já espera `administrator`/`user`. Se o app for iniciado
+  antes da 0010, uma sessão de conta antiga pode ser autenticada, mas o
+  perfil não será reconhecido: APIs protegidas respondem 403 e páginas
+  administrativas redirecionam para `/acesso-negado`; a criação inicial com
+  o novo perfil também não satisfaz o constraint antigo. Não usar o app com
+  contas locais até aplicar a migração após autorização e backup.
+- Verificações desta fase: ESLint, TypeScript após remover e regenerar
+  `.next`, 54 testes de domínio, 4 testes de integração PostgreSQL e build
+  passaram. Migrações e integração rodaram em container PostgreSQL 16
+  descartável, com schemas temporários removidos. Nenhum arquivo Python foi
+  alterado; testes Python não foram necessários.
+- Não houve commit, push, merge, PR, migração no banco local, conversão de
+  `localStorage` ou início da Fase 3. As correções administrativas de
+  registros finalizados e a autorização institucional continuam pendentes.

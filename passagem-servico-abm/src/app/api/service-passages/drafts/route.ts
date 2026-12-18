@@ -1,4 +1,7 @@
-import { hasPortalPermission, portalPermissions } from "@/lib/auth/permissions";
+import {
+  hasPortalPermission,
+  portalPermissions,
+} from "@/lib/auth/permissions";
 import { requirePortalPermission } from "@/lib/auth/guard";
 import {
   createServicePassageDraft,
@@ -11,17 +14,17 @@ import { InputValidationError, isUuid } from "@/lib/personnel/validation";
 export async function GET(request: Request) {
   const access = await requirePortalPermission(
     request,
-    portalPermissions.servicePassage.readOwn,
+    portalPermissions.servicePassage.readAll,
   );
   if (access instanceof Response) return access;
 
   try {
-    const canReadAll = hasPortalPermission(
+    const canEditAll = hasPortalPermission(
       access.role,
-      portalPermissions.servicePassage.readAll,
+      portalPermissions.servicePassage.updateAll,
     );
     return Response.json({
-      data: await listServicePassageDrafts(access.id, canReadAll),
+      data: await listServicePassageDrafts(access.id, true, canEditAll),
     });
   } catch (error) {
     return passageDraftErrorResponse(error);

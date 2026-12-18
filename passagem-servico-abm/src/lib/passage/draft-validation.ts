@@ -54,6 +54,53 @@ export function parseServicePassageDraftData(
   return value;
 }
 
+export function parseServicePassageDraftRequestData(
+  value: unknown,
+): ServicePassageDraftData {
+  if (!isRecord(value)) return parseServicePassageDraftData(value);
+  const generalData = isRecord(value.generalData)
+    ? addNullableFields(value.generalData, [
+        "officerFullName",
+        "officerRank",
+        "officerCategory",
+        "auxiliaryFullName",
+        "auxiliaryRank",
+        "auxiliaryCategory",
+        "driverFullName",
+        "driverRank",
+        "driverCategory",
+      ])
+    : value.generalData;
+  const fuelings = isRecord(value.fuelings)
+    ? {
+        ...value.fuelings,
+        entries: Array.isArray(value.fuelings.entries)
+          ? value.fuelings.entries.map((entry) =>
+              isRecord(entry)
+                ? addNullableFields(entry, [
+                    "responsibleFullName",
+                    "responsibleRank",
+                    "responsibleCategory",
+                  ])
+                : entry,
+            )
+          : value.fuelings.entries,
+        current: isRecord(value.fuelings.current)
+          ? addNullableFields(value.fuelings.current, [
+              "responsibleFullName",
+              "responsibleRank",
+              "responsibleCategory",
+            ])
+          : value.fuelings.current,
+      }
+    : value.fuelings;
+  return parseServicePassageDraftData({
+    ...value,
+    generalData,
+    fuelings,
+  });
+}
+
 export function collectPassageDraftPersonnelReferences(
   data: ServicePassageDraftData,
 ): PassageDraftPersonnelReference[] {
@@ -483,6 +530,19 @@ function isNonNegativeNumber(value: unknown): value is number {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function addNullableFields(
+  value: Record<string, unknown>,
+  fields: readonly string[],
+) {
+  const result = { ...value };
+  for (const field of fields) {
+    if (!(field in result) || result[field] === undefined) {
+      result[field] = null;
+    }
+  }
+  return result;
 }
 
 function hasOnlyKeys(

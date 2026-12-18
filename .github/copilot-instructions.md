@@ -15,12 +15,14 @@ QIS e Avisos continuam demonstrações locais; designações manuais de Escalas
 também usam armazenamento local. `/escalas` tem integração experimental com
 o motor Python, rascunhos e decisões simuladas no PostgreSQL local. Nenhum
 desses estados é oficial nem altera K/B institucional. Better Auth,
-PostgreSQL e os perfis `portal_admin`, `scale_manager` e `viewer` existem
-somente em desenvolvimento; não há identidade institucional, publicação
-oficial ou infraestrutura de produção. Documentos históricos citam os
-protótipos HTML v0.8 (visual) e v0.6 (funcional da Passagem), mas os arquivos
-não estão presentes no checkout atual. Não afirme que os consultou; use o
-código e a especificação até que estejam disponíveis.
+PostgreSQL e os perfis técnicos `administrator` e `user` existem somente em
+desenvolvimento. A migração 0010 mapeia `portal_admin` para `administrator`
+e `scale_manager`/`viewer` para `user`; esses nomes antigos são históricos.
+A migração não foi aplicada ao PostgreSQL local. Não há identidade
+institucional, publicação oficial ou infraestrutura de produção. Documentos
+históricos citam os protótipos HTML v0.8 (visual) e v0.6 (funcional da
+Passagem), mas os arquivos não estão presentes no checkout atual. Não afirme
+que os consultou; use o código e a especificação até que estejam disponíveis.
 
 Para retomar o trabalho em outro computador, leia também
 `docs/ESTADO_ATUAL_E_CONTINUIDADE.md` antes de propor mudanças. Esse
@@ -79,10 +81,11 @@ a mesma instalação.
 -   Existem somente dois perfis de acesso: `Usuário da ABM` e
     `Administrador`. Oficial, Auxiliar, Condutor e responsável pelo
     abastecimento são participantes registrados, não perfis de login.
--   Para desenvolvimento, a Etapa 14 usa `portal_admin`,
-    `scale_manager` e `viewer`. Esses perfis e suas permissões são
-    provisórios e não delegam autoridade institucional nem permitem
-    publicação oficial.
+-   Para desenvolvimento, os únicos perfis técnicos atuais são
+    `administrator` e `user`. Eles são provisórios e não delegam autoridade
+    institucional nem permitem publicação oficial. Antes de usar o Portal
+    atualizado contra o banco local, aplique a migração 0010 com autorização
+    explícita; ela ainda não foi aplicada.
 -   Todo campo que identifica Oficial, militar, autor ou responsável deve
     sugerir nomes do cadastro mestre de militares. Filtre as opções pela
     função do campo quando necessário e preserve snapshots históricos;

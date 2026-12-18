@@ -9,19 +9,19 @@ import { passageDraftErrorResponse } from "@/lib/passage/draft-api";
 export async function GET(request: Request) {
   const access = await requirePortalPermission(
     request,
-    portalPermissions.servicePassage.readOwn,
+    portalPermissions.servicePassage.readAll,
   );
   if (access instanceof Response) return access;
 
-  const canReadAll = hasPortalPermission(
+  const canEditAll = hasPortalPermission(
     access.role,
-    portalPermissions.servicePassage.readAll,
+    portalPermissions.servicePassage.updateAll,
   );
 
   try {
     const [drafts, finalized] = await Promise.all([
-      listServicePassageDrafts(access.id, canReadAll),
-      listFinalizedServicePassages(access.id, canReadAll),
+      listServicePassageDrafts(access.id, true, canEditAll),
+      listFinalizedServicePassages(access.id, true),
     ]);
     return Response.json({ data: { drafts, finalized } });
   } catch (error) {

@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import ParticipantSearch from "@/components/participant-search";
+import { authClient } from "@/lib/auth-client";
+import { isPortalAdministrator, portalRoleLabel } from "@/lib/auth/permissions";
 import { usePersonnelOptions } from "@/lib/personnel/use-personnel-options";
 import {
   announcementCategories,
@@ -30,7 +32,6 @@ type DraftErrors = Partial<
   Record<"author" | "title" | "body" | "expiresAt", string>
 >;
 
-const currentDemoAuthor = "Usuário de demonstração";
 const repository = new LocalStorageAnnouncementRepository();
 const emptyDraft: AnnouncementDraft = {
   type: "aviso",
@@ -59,6 +60,8 @@ export default function AnnouncementsWorkspace() {
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [currentDate, setCurrentDate] = useState("");
+  const { data: session } = authClient.useSession();
+  const canManageAnnouncements = isPortalAdministrator(session?.user.role);
   const personnelOptions = usePersonnelOptions({
     date: currentDate,
   });
@@ -128,6 +131,7 @@ export default function AnnouncementsWorkspace() {
   }, [announcements, search, typeFilter]);
 
   function openCreateForm() {
+    if (!canManageAnnouncements) return;
     setDraft({ ...emptyDraft });
     setEditingId(null);
     setErrors({});
@@ -137,6 +141,7 @@ export default function AnnouncementsWorkspace() {
   }
 
   function startEditing(announcement: Announcement) {
+    if (!canManageAnnouncements) return;
     setDraft({
       type: announcement.type,
       category: announcement.category,
@@ -166,6 +171,8 @@ export default function AnnouncementsWorkspace() {
 
   async function submitForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const actorId = session?.user.id;
+    if (!canManageAnnouncements || !actorId) return;
     const nextErrors = validateDraft(draft);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
@@ -203,7 +210,7 @@ export default function AnnouncementsWorkspace() {
       publishedAt: existingAnnouncement?.publishedAt ?? new Date().toISOString(),
       expiresAt: draft.expiresAt,
       pinned: existingAnnouncement?.pinned ?? false,
-      createdBy: existingAnnouncement?.createdBy ?? currentDemoAuthor,
+      createdBy: existingAnnouncement?.createdBy ?? actorId,
       attachmentName: draft.attachmentName,
     };
 
@@ -234,6 +241,7 @@ export default function AnnouncementsWorkspace() {
   }
 
   async function togglePinned(announcement: Announcement) {
+    if (!canManageAnnouncements) return;
     const updated = { ...announcement, pinned: !announcement.pinned };
     setError("");
     setFeedback("");
@@ -258,7 +266,7 @@ export default function AnnouncementsWorkspace() {
   }
 
   async function deleteAnnouncement(announcement: Announcement) {
-    if (announcement.createdBy !== currentDemoAuthor) return;
+    if (!canManageAnnouncements) return;
     setError("");
     setFeedback("");
 
@@ -305,13 +313,14 @@ export default function AnnouncementsWorkspace() {
     <div className="space-y-5">
       <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
         <p className="text-sm font-bold text-amber-950">
-          Mural demonstrativo — dados locais e fictícios
+          Mural demonstrativo — armazenamento local
         </p>
         <p className="mt-1 text-sm leading-6 text-amber-900">
-          Qualquer pessoa pode testar a publicação de avisos e determinações
-          neste protótipo. Não há login, controle de acesso ou banco; anexos
-          não são enviados nem armazenados. Não publique conteúdo oficial ou
-          informações reais.
+          Perfil atual: {portalRoleLabel(session?.user.role)}. As publicações
+          ficam neste navegador; somente Administrador pode alterá-las nesta
+          interface porque os registros locais não têm proprietário confiável.
+          Isso não é uma autorização de servidor nem publicação oficial.
+          Anexos não são enviados nem armazenados. Use somente conteúdo fictício.
         </p>
       </section>
 
@@ -351,13 +360,19 @@ export default function AnnouncementsWorkspace() {
                 <option value="determinacao">Determinações</option>
               </select>
             </label>
-            <button
-              className="min-h-11 rounded-xl bg-[#356cf0] px-4 text-sm font-bold text-white hover:bg-[#245bde] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
-              onClick={openCreateForm}
-              type="button"
-            >
-              + Nova publicação
-            </button>
+            {canManageAnnouncements ? (
+              <button
+                className="min-h-11 rounded-xl bg-[#356cf0] px-4 text-sm font-bold text-white hover:bg-[#245bde] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+                onClick={openCreateForm}
+                type="button"
+              >
+                + Nova publicação
+              </button>
+            ) : (
+              <span className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600">
+                Somente leitura
+              </span>
+            )}
           </div>
         </div>
         <p className="mt-3 text-xs text-slate-500">
@@ -366,7 +381,7 @@ export default function AnnouncementsWorkspace() {
         </p>
       </section>
 
-      {formOpen ? (
+      {canManageAnnouncements && formOpen ? (
         <AnnouncementForm
           draft={draft}
           editing={editingId !== null}
@@ -389,7 +404,7 @@ export default function AnnouncementsWorkspace() {
           {visibleAnnouncements.map((announcement) => (
             <AnnouncementCard
               announcement={announcement}
-              canManage={announcement.createdBy === currentDemoAuthor}
+              canManage={canManageAnnouncements}
               key={announcement.id}
               onDelete={() => deleteAnnouncement(announcement)}
               onEdit={() => startEditing(announcement)}
@@ -399,6 +414,7 @@ export default function AnnouncementsWorkspace() {
         </section>
       ) : (
         <EmptyState
+          canCreate={canManageAnnouncements}
           hasFilters={Boolean(search) || typeFilter !== "todos"}
           onCreate={openCreateForm}
         />
@@ -706,16 +722,16 @@ function AnnouncementCard({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button
-            aria-pressed={announcement.pinned}
-            className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
-            onClick={onTogglePinned}
-            type="button"
-          >
-            {announcement.pinned ? "Desafixar" : "Fixar"}
-          </button>
           {canManage ? (
             <>
+              <button
+                aria-pressed={announcement.pinned}
+                className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+                onClick={onTogglePinned}
+                type="button"
+              >
+                {announcement.pinned ? "Desafixar" : "Fixar"}
+              </button>
               <button
                 className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-[#245bde] hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
                 onClick={onEdit}
@@ -739,9 +755,11 @@ function AnnouncementCard({
 }
 
 function EmptyState({
+  canCreate,
   hasFilters,
   onCreate,
 }: {
+  canCreate: boolean;
   hasFilters: boolean;
   onCreate: () => void;
 }) {
@@ -753,9 +771,11 @@ function EmptyState({
       <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-600">
         {hasFilters
           ? "Tente outro termo de busca ou altere o filtro de tipo."
-          : "Ainda não há publicações neste navegador. Crie uma publicação fictícia para testar o mural."}
+          : canCreate
+            ? "Ainda não há publicações neste navegador. Crie uma publicação fictícia para testar o mural."
+            : "Ainda não há publicações neste navegador para consulta."}
       </p>
-      {!hasFilters ? (
+      {!hasFilters && canCreate ? (
         <button
           className="mt-4 min-h-10 rounded-lg bg-[#356cf0] px-4 text-sm font-bold text-white hover:bg-[#245bde] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
           onClick={onCreate}

@@ -8,7 +8,7 @@ export const instant = false;
 
 export default async function PersonnelAdminPage() {
   await connection();
-  await requirePortalPagePermission(portalPermissions.personnel.manage);
+  await requirePortalPagePermission(portalPermissions.personnel.read);
   return (
     <PortalShell>
       <PersonnelAdmin />

@@ -16,6 +16,8 @@ export type SavedGenerationParticipantOrigin =
 
 export type SavedGenerationSummary = {
   id: string;
+  canEdit: boolean;
+  ownerLabel: string | null;
   sourceJobId: string;
   resultVersion: number;
   supersedesDraftId: string | null;

@@ -5,6 +5,7 @@ import {
 import {
   createGenerationJob,
   GenerationJobConflictError,
+  toPublicGenerationJob,
 } from "@/lib/duty-rosters/generation-jobs";
 import {
   createSimulationCandidates,
@@ -59,13 +60,13 @@ export async function POST(request: Request) {
 
     return Response.json(
       {
-        data: createGenerationJob({
+        data: toPublicGenerationJob(createGenerationJob({
           startDate,
           endDate,
           mode,
           candidates,
           sourceSnapshotAt: snapshot.sourceSnapshotAt,
-        }),
+        }, access.id)),
       },
       { status: 202 },
     );

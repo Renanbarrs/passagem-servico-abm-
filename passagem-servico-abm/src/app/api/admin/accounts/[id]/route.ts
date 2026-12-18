@@ -1,6 +1,7 @@
 import { readJson } from "@/lib/personnel/api";
 import {
   AccountConflictError,
+  AccountCompensationError,
   AccountInputError,
   AccountNotFoundError,
   parsePortalAccountPatch,
@@ -29,8 +30,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     const account = await updatePortalAccount(
       id,
       patch,
-      access.id,
-      request.headers,
+      access,
     );
     return Response.json({ data: account });
   } catch (error) {
@@ -45,6 +45,13 @@ export async function PATCH(request: Request, context: RouteContext) {
     }
     if (error instanceof AccountNotFoundError) {
       return Response.json({ error: error.message }, { status: 404 });
+    }
+    if (error instanceof AccountCompensationError) {
+      console.error("Falha na compensação da atualização de conta do Portal ABM.");
+      return Response.json(
+        { error: "Não foi possível concluir nem reverter a atualização da conta." },
+        { status: 503 },
+      );
     }
     console.error(
       "Falha na atualização de conta do Portal ABM:",

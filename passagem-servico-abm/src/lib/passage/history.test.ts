@@ -10,6 +10,7 @@ const drafts: ServicePassageDraftSummary[] = [
   {
     id: "11111111-1111-4111-8111-111111111111",
     status: "draft",
+    canEdit: true,
     draftVersion: 42,
     createdAt: "2026-12-10T12:00:00.000Z",
     updatedAt: "2026-12-10T13:00:00.000Z",
@@ -22,6 +23,7 @@ const drafts: ServicePassageDraftSummary[] = [
   {
     id: "33333333-3333-4333-8333-333333333333",
     status: "draft",
+    canEdit: true,
     draftVersion: 1,
     createdAt: "2026-12-08T12:00:00.000Z",
     updatedAt: "2026-12-08T13:00:00.000Z",
@@ -175,6 +177,7 @@ test("filtra registros finalizados por data, situação e identificador local", 
     ...drafts[0],
     id: "44444444-4444-4444-8444-444444444444",
     status: "finalized",
+    canEdit: false,
     draftVersion: 2,
     finalizedAt: "2026-12-10T12:15:00.000Z",
     servicePassageId: "55555555-5555-4555-8555-555555555555",

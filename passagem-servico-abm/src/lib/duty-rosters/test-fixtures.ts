@@ -70,6 +70,7 @@ export function makeFictitiousScaleJob(
   const now = new Date().toISOString();
   return {
     id: randomUUID(),
+    createdBy: randomUUID(),
     status: "completed",
     createdAt: now,
     updatedAt: now,

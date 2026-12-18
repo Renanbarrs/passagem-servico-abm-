@@ -9,6 +9,11 @@ import type {
   UnavailabilityInput,
   UnavailabilityRecord,
 } from "@/lib/personnel/types";
+import { authClient } from "@/lib/auth-client";
+import {
+  hasPortalPermission,
+  portalPermissions,
+} from "@/lib/auth/permissions";
 
 type PersonnelForm = Omit<PersonnelInput, "eligibility"> & {
   eligibility: ScaleEligibilityInput;
@@ -60,6 +65,11 @@ async function requestJson<T>(
 }
 
 export default function PersonnelAdmin() {
+  const { data: session } = authClient.useSession();
+  const canManage = hasPortalPermission(
+    session?.user.role,
+    portalPermissions.personnel.manage,
+  );
   const [personnel, setPersonnel] = useState<PersonnelRecord[]>([]);
   const [unavailabilities, setUnavailabilities] = useState<
     UnavailabilityRecord[]
@@ -130,6 +140,7 @@ export default function PersonnelAdmin() {
   }, [personnel, search]);
 
   function beginPersonnelEdit(person: PersonnelRecord) {
+    if (!canManage) return;
     setPersonnelFormOpen(true);
     setEditingPersonnelId(person.id);
     setPersonForm({
@@ -156,6 +167,7 @@ export default function PersonnelAdmin() {
   }
 
   function beginPersonnelCreate() {
+    if (!canManage) return;
     resetPersonnelForm();
     setPersonnelFormOpen(true);
     setFeedback("");
@@ -165,6 +177,7 @@ export default function PersonnelAdmin() {
 
   async function savePersonnel(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!canManage) return;
     setSavingPersonnel(true);
     setError("");
     setFeedback("");
@@ -206,6 +219,7 @@ export default function PersonnelAdmin() {
   }
 
   function beginUnavailabilityEdit(record: UnavailabilityRecord) {
+    if (!canManage) return;
     setEditingUnavailabilityId(record.id);
     setUnavailabilityForm({
       personnelId: record.personnelId,
@@ -233,6 +247,7 @@ export default function PersonnelAdmin() {
 
   async function saveUnavailability(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!canManage) return;
     setSavingUnavailability(true);
     setError("");
     setFeedback("");
@@ -268,6 +283,7 @@ export default function PersonnelAdmin() {
   }
 
   async function cancelUnavailability(record: UnavailabilityRecord) {
+    if (!canManage) return;
     setError("");
     setFeedback("");
     try {
@@ -300,8 +316,8 @@ export default function PersonnelAdmin() {
           Cadastro de militares
         </h1>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-          Consulte e gerencie os militares e suas indisponibilidades em um
-          cadastro compartilhado, preparado para uso pelos módulos do Portal.
+          Consulte militares e indisponibilidades do cadastro compartilhado.
+          Somente Administrador pode alterar esses registros.
         </p>
       </header>
 
@@ -309,9 +325,10 @@ export default function PersonnelAdmin() {
         className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm leading-6 text-amber-950"
         role="note"
       >
-        <strong>Somente desenvolvimento local.</strong> Esta área não tem
-        autenticação. As APIs administrativas recusam produção e conexões que
-        não sejam locais. Use apenas dados fictícios.
+        <strong>Somente desenvolvimento local.</strong> A sessão e as
+        permissões são verificadas no servidor. Usuários podem consultar; as
+        alterações são restritas ao perfil Administrador. Use apenas dados
+        fictícios.
       </div>
 
       {error ? (
@@ -371,13 +388,15 @@ export default function PersonnelAdmin() {
                 Consulte, cadastre ou edite os militares do Portal.
               </p>
             </div>
-            <button
-              className="min-h-10 rounded-xl bg-[#14223c] px-4 py-2 text-sm font-semibold text-white hover:bg-[#21385e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
-              onClick={beginPersonnelCreate}
-              type="button"
-            >
-              + Novo militar
-            </button>
+            {canManage ? (
+              <button
+                className="min-h-10 rounded-xl bg-[#14223c] px-4 py-2 text-sm font-semibold text-white hover:bg-[#21385e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+                onClick={beginPersonnelCreate}
+                type="button"
+              >
+                + Novo militar
+              </button>
+            ) : null}
           </div>
 
           <div>
@@ -405,7 +424,9 @@ export default function PersonnelAdmin() {
                   <th className="px-3 py-3 font-semibold">Militar</th>
                   <th className="px-3 py-3 font-semibold">Identificador</th>
                   <th className="px-3 py-3 font-semibold">Situação</th>
-                  <th className="px-3 py-3 font-semibold">Ação</th>
+                  {canManage ? (
+                    <th className="px-3 py-3 font-semibold">Ação</th>
+                  ) : null}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -433,15 +454,17 @@ export default function PersonnelAdmin() {
                         {person.active ? "Ativo" : "Inativo"}
                       </span>
                     </td>
-                    <td className="px-3 py-3">
-                      <button
-                        className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
-                        onClick={() => beginPersonnelEdit(person)}
-                        type="button"
-                      >
-                        Editar
-                      </button>
-                    </td>
+                    {canManage ? (
+                      <td className="px-3 py-3">
+                        <button
+                          className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+                          onClick={() => beginPersonnelEdit(person)}
+                          type="button"
+                        >
+                          Editar
+                        </button>
+                      </td>
+                    ) : null}
                   </tr>
                 ))}
               </tbody>
@@ -456,7 +479,7 @@ export default function PersonnelAdmin() {
           ) : null}
         </section>
 
-        {personnelFormOpen ? <form
+        {canManage && personnelFormOpen ? <form
           className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
           id="personnel-form"
           onSubmit={savePersonnel}
@@ -620,7 +643,18 @@ export default function PersonnelAdmin() {
       </div>
 
       <div hidden={section !== "unavailability"}>
-      <section className="grid items-start gap-6 xl:grid-cols-[minmax(320px,0.8fr)_minmax(0,1.2fr)]">
+      {!canManage ? (
+        <p className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950">
+          Usuários podem consultar estes períodos; somente Administrador pode
+          registrar, editar ou cancelar indisponibilidades.
+        </p>
+      ) : null}
+      <section
+        className={`grid items-start gap-6 ${
+          canManage ? "xl:grid-cols-[minmax(320px,0.8fr)_minmax(0,1.2fr)]" : ""
+        }`}
+      >
+        {canManage ? (
         <form
           className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
           id="unavailability-form"
@@ -750,6 +784,7 @@ export default function PersonnelAdmin() {
             ) : null}
           </div>
         </form>
+        ) : null}
 
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
           <h2 className="text-lg font-bold text-[#17233a]">
@@ -783,7 +818,7 @@ export default function PersonnelAdmin() {
                       </p>
                     ) : null}
                   </div>
-                  {record.status === "active" ? (
+                  {canManage && record.status === "active" ? (
                     <div className="flex gap-2">
                       <button
                         className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"

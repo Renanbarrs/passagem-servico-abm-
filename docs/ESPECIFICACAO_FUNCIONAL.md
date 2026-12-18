@@ -53,10 +53,11 @@ responsabilidade/publicação podem consultar todos os militares. Nome
 selecionado deve ser copiado para o registro histórico. Oficial externo
 continua permitido somente no campo de Oficial de Dia, conforme regra
 específica. O seletor de perfis do protótipo é demonstrativo e não
-representa autenticação ou autorização institucionais. O Portal usa
-perfis técnicos provisórios (`portal_admin`, `scale_manager`, `viewer`)
-somente em desenvolvimento; eles não substituem os dois perfis
-institucionais previstos. Não criar perfis adicionais de publicador,
+representa autenticação ou autorização institucionais. No desenvolvimento
+local, os únicos perfis técnicos atuais são `administrator` e `user`;
+`portal_admin`, `scale_manager` e `viewer` foram substituídos pela migração
+0010. Esses nomes técnicos não substituem os dois perfis institucionais
+previstos nem delegam autoridade. Não criar perfis adicionais de publicador,
 Auxiliar ou Condutor.
 
 ## 3. Navegação e início
@@ -78,10 +79,11 @@ Auxiliar ou Condutor.
 -   A tela de consulta disponível atualmente demonstra apenas o formato
     semanal com conteúdo fictício claramente identificado; não exibe
     QIS oficial nem importa os PDFs usados como referência.
--   A tela oferece alternância de perfil apenas para demonstração:
-    Usuário da ABM consulta versões publicadas; a simulação de
-    Administrador pode criar e editar rascunhos. Essa alternância não é
-    autenticação nem proteção de acesso.
+-   A tela usa a sessão local real do Portal, sem seletor ou alternância
+    demonstrativa de perfil. QIS continua em `localStorage`; somente a
+    interface do Administrador permite alterar registros, pois os dados
+    locais não têm proprietário confiável. Essa regra de interface não
+    substitui autorização de servidor nem publicação oficial.
 -   Cada QIS guarda período inicial/final, responsável e linhas de
     horário compartilhadas pelos cinco dias úteis. Cada linha contém
     uma célula de atividade por dia, com tema, uniforme, local,
@@ -148,6 +150,10 @@ Auxiliar ou Condutor.
     local. O gerador experimental chama o motor Python em
     `escala-engine/` por um adaptador local, com candidatos fictícios
     consultados no cadastro central.
+-   Como designações manuais antigas não têm autoria confiável, somente
+    Administrador pode alterá-las na interface atual. O bloqueio é local à
+    interface e não substitui autorização de servidor enquanto os dados
+    permanecerem no `localStorage`.
 -   Resultados só são salvos como rascunhos por ação explícita. Revisão,
     decisões experimentais e autoria autenticada são persistidas no
     PostgreSQL local; aprovação/rejeição não publica escalas nem altera
@@ -202,8 +208,9 @@ Auxiliar ou Condutor.
     snapshot histórico, mesmo que o cadastro seja alterado depois; texto
     livre que não corresponda a militar cadastrado não pode ser publicado.
 -   A aplicação guarda avisos e determinações demonstrativos no
-    `localStorage`; contas autenticadas localmente podem testar as ações,
-    mas isso não representa autorização institucional nem publicação
+    `localStorage`. Como os registros antigos não têm autoria confiável,
+    somente Administrador pode alterá-los na interface atual; Usuário
+    consulta. Isso não representa autorização de servidor nem publicação
     oficial.
 -   A seleção de arquivo no protótipo apenas demonstra o campo: o
     conteúdo não é enviado ou guardado. A validação real de arquivo,
@@ -215,6 +222,11 @@ Auxiliar ou Condutor.
 -   Qualquer usuário pode publicar qualquer um dos dois tipos. Essa
     regra substitui textos antigos do protótipo que restrinjam a
     publicação de determinações a usuários autorizados.
+-   O mural atual continua em `localStorage` e não tem proprietário local
+    confiável. Até a Fase 4, somente Administrador pode alterá-lo nesta
+    interface; isso não implementa publicação oficial nem autorização de
+    servidor. A regra institucional de publicação por qualquer usuário
+    permanece para o fluxo oficial futuro.
 -   O usuário pode editar ou excluir as próprias publicações conforme
     regras aprovadas. A autorização de ações sobre publicações de
     terceiros precisa ser aplicada no servidor.
@@ -237,21 +249,21 @@ O fluxo previsto tem cinco etapas:
     `Sem alteração` e campos opcionais por setor fazem parte do rascunho.
 5.  **Conferência:** exibe resumo e pendências. No desenvolvimento local,
     o proprietário pode confirmar a finalização e gravar um registro
-    completo relacional; isso não finaliza oficialmente o serviço.
+    completo relacional; o Administrador também pode finalizar rascunhos
+    ainda abertos de outras contas. Isso não finaliza oficialmente o serviço.
 
 Etapas anteriores já liberadas podem ser abertas sem perder os dados;
 uma etapa futura só é liberada após validação da etapa anterior. Em
 telas pequenas, o indicador de etapas pode rolar horizontalmente e deve
 permanecer legível e utilizável por toque e teclado.
 
-O rascunho pode ser salvo no PostgreSQL local, reaberto e atualizado pela
-conta proprietária; `portal_admin` pode consultar rascunhos alheios, mas
-não editá-los. A política é provisória e restrita ao desenvolvimento. A
-finalização local revalida os campos no servidor e cria, em uma transação,
-o registro completo e as referências UUID/snapshots. O proprietário não pode
-editar após a conclusão; `portal_admin` não finaliza rascunhos alheios.
-`/historico` também lista passagens finalizadas localmente em seção de
-somente leitura, respeitando o proprietário e a permissão administrativa.
+Ambos os perfis consultam todos os rascunhos no PostgreSQL local. `user`
+pode criar, editar e finalizar somente registros próprios; `administrator`
+pode editar/finalizar qualquer rascunho ainda aberto. A decisão de acesso é
+feita no servidor. Registros finalizados são somente leitura para ambos;
+correções administrativas auditadas continuam pendentes. `/historico` lista
+rascunhos e passagens finalizadas locais para os dois perfis, mantendo os
+finalizados em somente leitura.
 Correções administrativas auditadas e finalização oficial continuam
 pendentes e exigem decisões institucionais.
 
@@ -326,11 +338,13 @@ pendentes e exigem decisões institucionais.
 -   A etapa de conferência Next.js mostra dados gerais, viaturas,
     abastecimentos, alterações e providências, com atalhos para voltar
     às etapas de edição e revalidação das regras obrigatórias.
--   Quando as validações obrigatórias estão atendidas, o proprietário pode
-    finalizar o próprio rascunho após confirmação explícita. O servidor
-    revalida o estado persistido, grava as tabelas completas em transação e
-    bloqueia edição comum também após recarregar a página. Isso é somente um
-    estado local de desenvolvimento, sem finalização institucional.
+-   Quando as validações obrigatórias estão atendidas, `user` pode finalizar
+    o próprio rascunho e `administrator` pode finalizar qualquer rascunho
+    ainda aberto, sempre após confirmação explícita. O servidor revalida o
+    estado persistido, grava as tabelas completas em transação e bloqueia
+    edição comum também após recarregar a página. Registros finalizados são
+    somente leitura para todos. Isso é somente um estado local de
+    desenvolvimento, sem finalização institucional.
 -   Persistência de rascunhos está implementada no PostgreSQL local;
     finalização local relacional está implementada. Finalização oficial e
     auditoria de correções administrativas ainda não estão implementadas.

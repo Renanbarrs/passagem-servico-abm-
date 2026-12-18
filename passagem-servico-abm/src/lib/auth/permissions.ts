@@ -11,19 +11,22 @@ export const portalPermissions = {
   dutyRoster: {
     read: "duty_roster:read",
     generate: "duty_roster:generate",
+    manageManual: "duty_roster:manage_manual",
+    manageAll: "duty_roster:manage_all",
     review: "duty_roster:review",
     archive: "duty_roster:archive",
     audit: "duty_roster:audit",
     decideExperimental: "duty_roster:decide_experimental",
   },
   accounts: {
+    read: "accounts:read",
     manage: "accounts:manage",
   },
   servicePassage: {
     create: "service_passage:create",
-    readOwn: "service_passage:read_own",
-    updateOwn: "service_passage:update_own",
     readAll: "service_passage:read_all",
+    updateOwn: "service_passage:update_own",
+    updateAll: "service_passage:update_all",
   },
 } as const;
 
@@ -32,53 +35,60 @@ export type PortalPermission =
   | "personnel:manage"
   | "duty_roster:read"
   | "duty_roster:generate"
+  | "duty_roster:manage_manual"
+  | "duty_roster:manage_all"
   | "duty_roster:review"
   | "duty_roster:archive"
   | "duty_roster:audit"
   | "duty_roster:decide_experimental"
+  | "accounts:read"
+  | "accounts:manage"
   | "service_passage:create"
-  | "service_passage:read_own"
-  | "service_passage:update_own"
   | "service_passage:read_all"
-  | "accounts:manage";
+  | "service_passage:update_own"
+  | "service_passage:update_all";
 
 export const portalRoles = {
-  portal_admin: [
+  administrator: [
     portalPermissions.personnel.read,
     portalPermissions.personnel.manage,
+    portalPermissions.dutyRoster.read,
+    portalPermissions.dutyRoster.generate,
+    portalPermissions.dutyRoster.manageManual,
+    portalPermissions.dutyRoster.manageAll,
+    portalPermissions.dutyRoster.review,
+    portalPermissions.dutyRoster.archive,
+    portalPermissions.dutyRoster.audit,
+    portalPermissions.dutyRoster.decideExperimental,
+    portalPermissions.accounts.read,
+    portalPermissions.accounts.manage,
+    portalPermissions.servicePassage.create,
+    portalPermissions.servicePassage.readAll,
+    portalPermissions.servicePassage.updateOwn,
+    portalPermissions.servicePassage.updateAll,
+  ],
+  user: [
+    portalPermissions.personnel.read,
     portalPermissions.dutyRoster.read,
     portalPermissions.dutyRoster.generate,
     portalPermissions.dutyRoster.review,
     portalPermissions.dutyRoster.archive,
     portalPermissions.dutyRoster.audit,
     portalPermissions.dutyRoster.decideExperimental,
-    portalPermissions.accounts.manage,
+    portalPermissions.accounts.read,
     portalPermissions.servicePassage.create,
-    portalPermissions.servicePassage.readOwn,
-    portalPermissions.servicePassage.updateOwn,
     portalPermissions.servicePassage.readAll,
-  ],
-  scale_manager: [
-    portalPermissions.personnel.read,
-    portalPermissions.dutyRoster.read,
-    portalPermissions.dutyRoster.generate,
-    portalPermissions.dutyRoster.review,
-    portalPermissions.dutyRoster.archive,
-    portalPermissions.dutyRoster.audit,
-    portalPermissions.servicePassage.create,
-    portalPermissions.servicePassage.readOwn,
-    portalPermissions.servicePassage.updateOwn,
-  ],
-  viewer: [
-    portalPermissions.personnel.read,
-    portalPermissions.dutyRoster.read,
-    portalPermissions.servicePassage.create,
-    portalPermissions.servicePassage.readOwn,
     portalPermissions.servicePassage.updateOwn,
   ],
 } as const;
 
 export type PortalRole = keyof typeof portalRoles;
+export type PortalActor = {
+  id: string;
+  name: string;
+  email: string;
+  role: PortalRole;
+};
 
 export const portalAccessControl = createAccessControl({
   ...defaultStatements,
@@ -86,20 +96,39 @@ export const portalAccessControl = createAccessControl({
   dutyRoster: [
     "read",
     "generate",
+    "manage_manual",
+    "manage_all",
     "review",
     "archive",
     "audit",
     "decide_experimental",
   ],
-  accounts: ["manage"],
-  servicePassage: ["create", "read_own", "update_own", "read_all"],
+  accounts: ["read", "manage"],
+  servicePassage: ["create", "read_all", "update_own", "update_all"],
 } as const);
 
 export const portalAuthRoles = {
-  portal_admin: portalAccessControl.newRole({
+  administrator: portalAccessControl.newRole({
     user: ["create", "list", "set-role", "ban", "get", "update"],
     session: ["list", "revoke"],
     personnel: ["read", "manage"],
+    dutyRoster: [
+      "read",
+      "generate",
+      "manage_manual",
+      "manage_all",
+      "review",
+      "archive",
+      "audit",
+      "decide_experimental",
+    ],
+    accounts: ["read", "manage"],
+    servicePassage: ["create", "read_all", "update_own", "update_all"],
+  }),
+  user: portalAccessControl.newRole({
+    user: [],
+    session: [],
+    personnel: ["read"],
     dutyRoster: [
       "read",
       "generate",
@@ -108,24 +137,8 @@ export const portalAuthRoles = {
       "audit",
       "decide_experimental",
     ],
-    accounts: ["manage"],
-    servicePassage: ["create", "read_own", "update_own", "read_all"],
-  }),
-  scale_manager: portalAccessControl.newRole({
-    user: [],
-    session: [],
-    personnel: ["read"],
-    dutyRoster: ["read", "generate", "review", "archive", "audit"],
-    accounts: [],
-    servicePassage: ["create", "read_own", "update_own"],
-  }),
-  viewer: portalAccessControl.newRole({
-    user: [],
-    session: [],
-    personnel: ["read"],
-    dutyRoster: ["read"],
-    accounts: [],
-    servicePassage: ["create", "read_own", "update_own"],
+    accounts: ["read"],
+    servicePassage: ["create", "read_all", "update_own"],
   }),
 };
 
@@ -147,13 +160,15 @@ export function hasPortalPermission(
 
 export function portalRoleLabel(role: unknown): string {
   switch (role) {
-    case "portal_admin":
-      return "Administrador do Portal";
-    case "scale_manager":
-      return "Gestor de Escalas";
-    case "viewer":
-      return "Consulta";
+    case "administrator":
+      return "Administrador";
+    case "user":
+      return "Usuário da ABM";
     default:
       return "Perfil não reconhecido";
   }
+}
+
+export function isPortalAdministrator(role: unknown): role is "administrator" {
+  return role === "administrator";
 }

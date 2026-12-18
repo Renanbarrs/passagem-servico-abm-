@@ -31,7 +31,10 @@ export async function POST(request: Request) {
 
   try {
     const input = parsePersonnelInput(await readJson(request));
-    return Response.json({ data: await savePersonnel(input) }, { status: 201 });
+    return Response.json(
+      { data: await savePersonnel(input, access) },
+      { status: 201 },
+    );
   } catch (error) {
     return apiErrorResponse(error);
   }

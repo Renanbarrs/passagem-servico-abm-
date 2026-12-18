@@ -45,15 +45,17 @@ test("cadastro e histórico de habilitações no PostgreSQL", async () => {
     created = true;
     await client.query(`SET search_path TO "${schema}", public`);
     await client.query(`SET TIME ZONE 'Pacific/Kiritimati'`);
-    for (const migration of ["0002_shared_personnel.sql", "0003_personnel_ranks.sql"]) {
-      await client.query(
-        await readFile(new URL(`../../../database/migrations/${migration}`, import.meta.url), "utf8"),
-      );
-    }
     for (const migration of [
+      "0001_service_passages.sql",
+      "0002_shared_personnel.sql",
+      "0003_personnel_ranks.sql",
       "0004_experimental_scale_drafts.sql",
       "0005_duty_roster_administration.sql",
       "0006_portal_authentication.sql",
+      "0007_experimental_roster_decisions.sql",
+      "0008_service_passage_drafts.sql",
+      "0009_service_passage_finalization.sql",
+      "0010_phase2_integrity_permissions.sql",
     ]) {
       await client.query(
         await readFile(new URL(`../../../database/migrations/${migration}`, import.meta.url), "utf8"),
@@ -71,6 +73,17 @@ test("cadastro e histórico de habilitações no PostgreSQL", async () => {
     );
 
     process.env.PGOPTIONS = `-c search_path=${schema},public -c timezone=Pacific/Kiritimati`;
+    const auditActor = {
+      id: randomUUID(),
+      name: "FICTÍCIO Administrador de integração",
+      email: `auditor-${randomUUID()}@local.test`,
+      role: "administrator" as const,
+    };
+    await client.query(
+      `INSERT INTO portal_auth_users (id, name, email, role)
+       VALUES ($1::uuid, $2, $3, $4)`,
+      [auditActor.id, auditActor.name, auditActor.email, auditActor.role],
+    );
     const input: PersonnelInput = {
       fullName: "Militar fictício de teste",
       warName: "FICTÍCIO TESTE",
@@ -80,12 +93,38 @@ test("cadastro e histórico de habilitações no PostgreSQL", async () => {
       active: true,
       eligibility: { canAuxiliary: true, canDriver: false },
     };
-    const createdPerson = await savePersonnel(input);
+    const createdPerson = await savePersonnel(input, auditActor);
     const ordinaryPerson = await savePersonnel({
       ...input,
       warName: "AUXILIAR TESTE",
-    });
+    }, auditActor);
     assert.equal(createdPerson.category, "enlisted");
+    const createdAuditActor = await client.query<{
+      actorId: string;
+      actorRole: string;
+      actorKind: string;
+      actorPersonnelId: string | null;
+      actorLabel: string;
+    }>(
+      `SELECT
+         actor_id::text AS "actorId",
+         actor_role AS "actorRole",
+         actor_kind AS "actorKind",
+         actor_personnel_id::text AS "actorPersonnelId",
+         actor_label AS "actorLabel"
+       FROM personnel_audit_events
+       WHERE entity_type = 'personnel'
+         AND entity_id = $1::uuid
+         AND action = 'created'`,
+      [createdPerson.id],
+    );
+    assert.deepEqual(createdAuditActor.rows[0], {
+      actorId: auditActor.id,
+      actorRole: "administrator",
+      actorKind: "authenticated",
+      actorPersonnelId: null,
+      actorLabel: `${auditActor.name} (${auditActor.email})`,
+    });
     const pool = getPersonnelPool();
     const today = await client.query<{ today: string }>(
       `SELECT (${operationalToday})::text AS today`,
@@ -172,7 +211,7 @@ test("cadastro e histórico de habilitações no PostgreSQL", async () => {
       warName: "OFICIAL TESTE",
       rank: "Major",
       eligibility: { canAuxiliary: false, canDriver: false },
-    });
+    }, auditActor);
     const officerOptions = await listPersonnelOptions({
       date: optionDate,
       category: "officer",
@@ -186,7 +225,7 @@ test("cadastro e histórico de habilitações no PostgreSQL", async () => {
       warName: "INATIVO TESTE",
       active: false,
       eligibility: { canAuxiliary: false, canDriver: false },
-    });
+    }, auditActor);
     const activeOptions = await listPersonnelOptions({ date: optionDate });
     assert.ok(!activeOptions.some(({ id }) => id === inactivePerson.id));
 
@@ -218,11 +257,16 @@ test("cadastro e histórico de habilitações no PostgreSQL", async () => {
       [createdPerson.id],
     );
 
-    const updated = await savePersonnel({ ...input, rank: "Major" }, createdPerson.id);
+    const updated = await savePersonnel(
+      { ...input, rank: "Major" },
+      auditActor,
+      createdPerson.id,
+    );
     assert.equal(updated.category, "officer");
     assert.notEqual(updated.eligibility?.validFrom, today.rows[0].today);
     await savePersonnel(
       { ...input, rank: "Major", eligibility: { canAuxiliary: false, canDriver: false } },
+      auditActor,
       createdPerson.id,
     );
     const oldEligibility = await client.query<{ endDate: string }>(
@@ -236,9 +280,14 @@ test("cadastro e histórico de habilitações no PostgreSQL", async () => {
     );
     assert.equal(oldEligibility.rows[0].endDate, expectedEnd.rows[0].yesterday);
 
-    await savePersonnel({ ...input, rank: "Major" }, createdPerson.id);
+    await savePersonnel(
+      { ...input, rank: "Major" },
+      auditActor,
+      createdPerson.id,
+    );
     await savePersonnel(
       { ...input, rank: "Major", eligibility: { canAuxiliary: false, canDriver: false } },
+      auditActor,
       createdPerson.id,
     );
     const audit = await client.query<{ before: unknown }>(
@@ -255,7 +304,7 @@ test("cadastro e histórico de habilitações no PostgreSQL", async () => {
       ...input,
       warName: "TESTE FUTURO",
       entryDate: futureEntry.rows[0].entryDate,
-    });
+    }, auditActor);
     assert.equal(futurePerson.eligibility?.validFrom, futureEntry.rows[0].entryDate);
     const currentOptions = await listPersonnelOptions({ date: today.rows[0].today });
     assert.ok(!currentOptions.some(({ id }) => id === futurePerson.id));
@@ -268,7 +317,10 @@ test("cadastro e histórico de habilitações no PostgreSQL", async () => {
        VALUES ($1, true, false, ${operationalToday} + 2)`,
       [createdPerson.id],
     );
-    await assert.rejects(() => savePersonnel(input, createdPerson.id), EligibilityScheduleConflictError);
+    await assert.rejects(
+      () => savePersonnel(input, auditActor, createdPerson.id),
+      EligibilityScheduleConflictError,
+    );
     const future = await getScaleEligibility("9999-01-01", "9999-01-02");
     assert.equal(future.find((person) => person.id === createdPerson.id)?.category, "officer");
     await assert.rejects(

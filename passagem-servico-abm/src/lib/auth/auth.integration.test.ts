@@ -5,7 +5,17 @@ import test from "node:test";
 import { Client } from "pg";
 import { GET as listAccountsRoute, POST as createAccountRoute } from "@/app/api/admin/accounts/route";
 import { PATCH as updateAccountRoute } from "@/app/api/admin/accounts/[id]/route";
-import { GET as getPersonnelOptionsRoute } from "@/app/api/personnel/options/route";
+import {
+  GET as getPersonnelOptionsRoute,
+} from "@/app/api/personnel/options/route";
+import {
+  GET as listPersonnelRoute,
+  POST as createPersonnelRoute,
+} from "@/app/api/admin/personnel/route";
+import {
+  GET as listUnavailabilitiesRoute,
+  POST as createUnavailabilityRoute,
+} from "@/app/api/admin/unavailabilities/route";
 import { POST as startGenerationRoute } from "@/app/api/admin/scale-generation/jobs/route";
 import { PATCH as transitionSavedGenerationRoute } from "@/app/api/admin/scale-generation/saved/[id]/route";
 import { GET as getSavedGenerationRoute } from "@/app/api/admin/scale-generation/saved/[id]/route";
@@ -35,7 +45,10 @@ import { makeFictitiousScaleJob } from "@/lib/duty-rosters/test-fixtures";
 import type { SimulationCandidate } from "@/lib/duty-rosters/simulation";
 import { portalPermissions } from "@/lib/auth/permissions";
 import { requirePortalPermission } from "@/lib/auth/guard";
-import type { ServicePassageDraftData } from "@/lib/passage/draft-types";
+import {
+  toServicePassageDraftRequestData,
+  type ServicePassageDraftData,
+} from "@/lib/passage/draft-types";
 
 test("autenticação local, contas, permissões e auditoria usam sessões persistidas", async () => {
   const previousNodeEnvironment = process.env.NODE_ENV;
@@ -79,6 +92,138 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
         ),
       );
     }
+    const phase2Migration = await readFile(
+      new URL(
+        "../../../database/migrations/0010_phase2_integrity_permissions.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    const invalidRoleUserId = randomUUID();
+    await client.query(
+      "ALTER TABLE portal_auth_users DROP CONSTRAINT portal_auth_users_role_check",
+    );
+    await client.query(
+      `INSERT INTO portal_auth_users (id, name, email, role)
+       VALUES ($1::uuid, 'FICTÍCIO Perfil inesperado', $2, 'unexpected_role')`,
+      [invalidRoleUserId, `invalido-${invalidRoleUserId}@local.test`],
+    );
+    await client.query(
+      `ALTER TABLE portal_auth_users
+       ADD CONSTRAINT portal_auth_users_role_check
+       CHECK (role IN ('portal_admin', 'scale_manager', 'viewer')) NOT VALID`,
+    );
+    await client.query("BEGIN");
+    await assert.rejects(
+      () => client.query(phase2Migration),
+      /portal_auth_users_role_check|check constraint/i,
+    );
+    await client.query("ROLLBACK");
+    await client.query(
+      "UPDATE portal_auth_users SET role = 'viewer' WHERE id = $1::uuid",
+      [invalidRoleUserId],
+    );
+    await client.query(
+      "ALTER TABLE portal_auth_users VALIDATE CONSTRAINT portal_auth_users_role_check",
+    );
+
+    const legacyAccounts = [
+      { id: randomUUID(), role: "portal_admin", expectedRole: "administrator" },
+      { id: randomUUID(), role: "scale_manager", expectedRole: "user" },
+      { id: randomUUID(), role: "viewer", expectedRole: "user" },
+    ];
+    const legacyLinkedPersonnelId = randomUUID();
+    await client.query(
+      `INSERT INTO personnel (id, full_name, war_name, rank, entry_date)
+       VALUES ($1::uuid, 'Militar fictício vinculado legado',
+               'FICTÍCIO VÍNCULO LEGADO', 'Cabo', '2020-01-01')`,
+      [legacyLinkedPersonnelId],
+    );
+    await client.query(
+      `INSERT INTO portal_auth_users (id, name, email, role)
+       VALUES
+         ($1::uuid, 'FICTÍCIO Perfil legado 1', $2, $3),
+         ($4::uuid, 'FICTÍCIO Perfil legado 2', $5, $6),
+         ($7::uuid, 'FICTÍCIO Perfil legado 3', $8, $9)`,
+      [
+        legacyAccounts[0].id,
+        `legado-${legacyAccounts[0].id}@local.test`,
+        legacyAccounts[0].role,
+        legacyAccounts[1].id,
+        `legado-${legacyAccounts[1].id}@local.test`,
+        legacyAccounts[1].role,
+        legacyAccounts[2].id,
+        `legado-${legacyAccounts[2].id}@local.test`,
+        legacyAccounts[2].role,
+      ],
+    );
+    await client.query(
+      `INSERT INTO portal_account_personnel_links (user_id, personnel_id)
+       VALUES ($1::uuid, $2::uuid)`,
+      [legacyAccounts[1].id, legacyLinkedPersonnelId],
+    );
+    await client.query(
+      `INSERT INTO portal_account_personnel_links (user_id, personnel_id)
+       VALUES ($1::uuid, $2::uuid)`,
+      [legacyAccounts[0].id, legacyLinkedPersonnelId],
+    );
+    await client.query("BEGIN");
+    await assert.rejects(
+      () => client.query(phase2Migration),
+      /Há militares vinculados a mais de uma conta/i,
+    );
+    await client.query("ROLLBACK");
+    await client.query(
+      "DELETE FROM portal_account_personnel_links WHERE user_id = $1::uuid",
+      [legacyAccounts[0].id],
+    );
+    await client.query(phase2Migration);
+    const migratedRoles = await client.query<{
+      id: string;
+      role: string;
+    }>(
+      `SELECT id::text AS id, role
+       FROM portal_auth_users
+       WHERE id = ANY($1::uuid[])
+       ORDER BY id`,
+      [legacyAccounts.map(({ id }) => id)],
+    );
+    assert.deepEqual(
+      migratedRoles.rows.map(({ id, role }) => ({
+        id,
+        role,
+      })).sort((left, right) => left.id.localeCompare(right.id)),
+      legacyAccounts
+        .map(({ id, expectedRole }) => ({ id, role: expectedRole }))
+        .sort((left, right) => left.id.localeCompare(right.id)),
+    );
+    const preservedLegacyLink = await client.query<{
+      userId: string;
+      personnelId: string;
+    }>(
+      `SELECT user_id::text AS "userId", personnel_id::text AS "personnelId"
+       FROM portal_account_personnel_links
+       WHERE user_id = $1::uuid`,
+      [legacyAccounts[1].id],
+    );
+    assert.deepEqual(preservedLegacyLink.rows, [
+      {
+        userId: legacyAccounts[1].id,
+        personnelId: legacyLinkedPersonnelId,
+      },
+    ]);
+    await client.query(
+      "DELETE FROM portal_account_personnel_links WHERE user_id = ANY($1::uuid[])",
+      [legacyAccounts.map(({ id }) => id)],
+    );
+    await client.query(
+      "DELETE FROM portal_auth_users WHERE id = ANY($1::uuid[])",
+      [[...legacyAccounts.map(({ id }) => id), invalidRoleUserId]],
+    );
+    await client.query(
+      "DELETE FROM personnel WHERE id = $1::uuid",
+      [legacyLinkedPersonnelId],
+    );
 
     process.env.PGOPTIONS = `-c search_path=${schema},public`;
     const personnelId = randomUUID();
@@ -86,6 +231,12 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
       `INSERT INTO personnel (id, full_name, war_name, rank, entry_date)
        VALUES ($1::uuid, 'Militar fictício de autenticação',
                'FICTÍCIO ETAPA14', 'Cabo', '2020-01-01')`,
+      [personnelId],
+    );
+    await client.query(
+      `INSERT INTO personnel_eligibility_history
+         (personnel_id, can_auxiliary, can_driver, valid_from)
+       VALUES ($1::uuid, true, true, '2020-01-01')`,
       [personnelId],
     );
 
@@ -101,7 +252,50 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
       },
     });
     const adminId = bootstrapResult.user.id;
-    assert.equal(bootstrapResult.user.role, "portal_admin");
+    assert.equal(bootstrapResult.user.role, "administrator");
+    await client.query(
+      `INSERT INTO portal_account_audit_events (
+         target_user_id, action, actor_kind, actor_label,
+         before_data, after_data
+       ) VALUES (
+         $1::uuid, 'created', 'system', 'system:bootstrap', NULL,
+         $2::jsonb
+       )`,
+      [
+        adminId,
+        JSON.stringify({
+          role: "administrator",
+          active: true,
+          personnelId: null,
+        }),
+      ],
+    );
+    const bootstrapAudit = await client.query<{
+      actorKind: string;
+      actorId: string | null;
+      actorPersonnelId: string | null;
+      actorRole: string | null;
+      actorLabel: string;
+    }>(
+      `SELECT
+         actor_kind AS "actorKind",
+         actor_id::text AS "actorId",
+         actor_personnel_id::text AS "actorPersonnelId",
+         actor_role AS "actorRole",
+         actor_label AS "actorLabel"
+       FROM portal_account_audit_events
+       WHERE target_user_id = $1::uuid`,
+      [adminId],
+    );
+    assert.deepEqual(bootstrapAudit.rows, [
+      {
+        actorKind: "system",
+        actorId: null,
+        actorPersonnelId: null,
+        actorRole: null,
+        actorLabel: "system:bootstrap",
+      },
+    ]);
 
     const runtimeAuth = getAuth();
     const publicSignup = await runtimeAuth.handler(
@@ -160,7 +354,7 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
       headers: sessionHeaders(firstAdminCookie),
     });
     assert.equal(firstAdminSession?.user.id, adminId);
-    assert.equal(firstAdminSession?.user.role, "portal_admin");
+    assert.equal(firstAdminSession?.user.role, "administrator");
 
     const signOutResponse = await runtimeAuth.handler(
       authRequest("/sign-out", {
@@ -215,7 +409,97 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
     if (adminAccess instanceof Response) return;
     assert.equal(adminAccess.id, adminId);
 
-    const accountEmail = `viewer-${randomUUID()}@local.test`;
+    const spoofedActorEmail = `ator-adulterado-${randomUUID()}@local.test`;
+    const spoofedAccountResponse = await createAccountRoute(
+      localApiRequest("/api/admin/accounts", {
+        method: "POST",
+        headers: adminHeaders,
+        body: {
+          name: "FICTÍCIO Conta com ator adulterado",
+          email: spoofedActorEmail,
+          password: `A-${randomUUID()}-senha-local`,
+          role: "user",
+          personnelId: null,
+          actorId: randomUUID(),
+          actorLabel: "FICTÍCIO Ator escolhido pelo cliente",
+        },
+      }),
+    );
+    assert.equal(spoofedAccountResponse.status, 400);
+    const spoofedAccountCount = await client.query<{ count: string }>(
+      `SELECT count(*)::text AS count
+       FROM portal_auth_users
+       WHERE lower(email) = lower($1)`,
+      [spoofedActorEmail],
+    );
+    assert.equal(spoofedAccountCount.rows[0].count, "0");
+
+    const failedCreateEmail = `falha-${randomUUID()}@local.test`;
+    await client.query(`
+      CREATE FUNCTION fail_portal_account_audit_insert()
+      RETURNS trigger
+      LANGUAGE plpgsql
+      AS $$
+      BEGIN
+        RAISE EXCEPTION 'falha de auditoria injetada pelo teste';
+      END;
+      $$;
+      CREATE TRIGGER fail_portal_account_audit_insert
+      BEFORE INSERT ON portal_account_audit_events
+      FOR EACH ROW EXECUTE FUNCTION fail_portal_account_audit_insert();
+    `);
+    const compensatedCreateResponse = await createAccountRoute(
+      localApiRequest("/api/admin/accounts", {
+        method: "POST",
+        headers: adminHeaders,
+        body: {
+          name: "FICTÍCIO Conta compensada",
+          email: failedCreateEmail,
+          password: `F-${randomUUID()}-senha-local`,
+          role: "user",
+          personnelId: null,
+        },
+      }),
+    );
+    assert.equal(compensatedCreateResponse.status, 503);
+    const compensatedAccount = await client.query<{ count: string }>(
+      `SELECT count(*)::text AS count
+       FROM portal_auth_users
+       WHERE lower(email) = lower($1)`,
+      [failedCreateEmail],
+    );
+    assert.equal(compensatedAccount.rows[0].count, "0");
+    await client.query(`
+      DROP TRIGGER fail_portal_account_audit_insert ON portal_account_audit_events;
+      DROP FUNCTION fail_portal_account_audit_insert();
+    `);
+
+    const missingPersonnelEmail = `militar-inexistente-${randomUUID()}@local.test`;
+    const missingPersonnelAccount = await createAccountRoute(
+      localApiRequest("/api/admin/accounts", {
+        method: "POST",
+        headers: adminHeaders,
+        body: {
+          name: "FICTÍCIO Conta sem militar",
+          email: missingPersonnelEmail,
+          password: `M-${randomUUID()}-senha-local`,
+          role: "user",
+          personnelId: randomUUID(),
+        },
+      }),
+    );
+    assert.equal(missingPersonnelAccount.status, 400);
+    const missingPersonnelUserCount = await client.query<{
+      count: string;
+    }>(
+      `SELECT count(*)::text AS count
+       FROM portal_auth_users
+       WHERE lower(email) = lower($1)`,
+      [missingPersonnelEmail],
+    );
+    assert.equal(missingPersonnelUserCount.rows[0].count, "0");
+
+    const accountEmail = `user-${randomUUID()}@local.test`;
     const accountPassword = `V-${randomUUID()}-senha-local`;
     const createdAccountResponse = await createAccountRoute(
       localApiRequest("/api/admin/accounts", {
@@ -225,7 +509,7 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
           name: "FICTÍCIO Usuário de consulta",
           email: accountEmail,
           password: accountPassword,
-          role: "viewer",
+          role: "user",
           personnelId,
         },
       }),
@@ -240,21 +524,144 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
         personnelName: string | null;
       };
     };
-    const viewerId = createdAccountBody.data.id;
-    assert.equal(createdAccountBody.data.role, "viewer");
+    const userId = createdAccountBody.data.id;
+    assert.equal(createdAccountBody.data.role, "user");
     assert.equal(createdAccountBody.data.active, true);
     assert.equal(createdAccountBody.data.personnelId, personnelId);
     assert.equal(createdAccountBody.data.personnelName, "FICTÍCIO ETAPA14");
+    const accountCreationAudit = await client.query<{
+      targetUserId: string;
+      actorId: string;
+      actorRole: string;
+      actorLabel: string;
+      action: string;
+      beforeData: unknown;
+      afterData: unknown;
+    }>(
+      `SELECT
+         target_user_id::text AS "targetUserId",
+         actor_id::text AS "actorId",
+         actor_role AS "actorRole",
+         actor_label AS "actorLabel",
+         action,
+         before_data AS "beforeData",
+         after_data AS "afterData"
+       FROM portal_account_audit_events
+       WHERE target_user_id = $1::uuid`,
+      [userId],
+    );
+    assert.deepEqual(accountCreationAudit.rows, [
+      {
+        targetUserId: userId,
+        actorId: adminId,
+        actorRole: "administrator",
+        actorLabel: `${adminName} (${adminEmail})`,
+        action: "created",
+        beforeData: null,
+        afterData: {
+          role: "user",
+          active: true,
+          personnelId,
+        },
+      },
+    ]);
+    const duplicatePersonnelEmail = `duplicado-${randomUUID()}@local.test`;
+    const duplicatePersonnelAccount = await createAccountRoute(
+      localApiRequest("/api/admin/accounts", {
+        method: "POST",
+        headers: adminHeaders,
+        body: {
+          name: "FICTÍCIO Vínculo duplicado",
+          email: duplicatePersonnelEmail,
+          password: `D-${randomUUID()}-senha-local`,
+          role: "user",
+          personnelId,
+        },
+      }),
+    );
+    assert.equal(duplicatePersonnelAccount.status, 409);
+    const duplicatePersonnelUserCount = await client.query<{
+      count: string;
+    }>(
+      `SELECT count(*)::text AS count
+       FROM portal_auth_users
+       WHERE lower(email) = lower($1)`,
+      [duplicatePersonnelEmail],
+    );
+    assert.equal(duplicatePersonnelUserCount.rows[0].count, "0");
 
-    const viewerLogin = await runtimeAuth.handler(
+    const userLogin = await runtimeAuth.handler(
       authRequest("/sign-in/email", {
         method: "POST",
         body: { email: accountEmail, password: accountPassword },
       }),
     );
-    assert.equal(viewerLogin.status, 200);
-    const viewerCookie = cookieHeader(viewerLogin);
-    const viewerHeaders = sessionHeaders(viewerCookie);
+    assert.equal(userLogin.status, 200);
+    const userCookie = cookieHeader(userLogin);
+    const userHeaders = sessionHeaders(userCookie);
+
+    await client.query(`
+      CREATE FUNCTION fail_portal_account_update_audit()
+      RETURNS trigger
+      LANGUAGE plpgsql
+      AS $$
+      BEGIN
+        IF NEW.action = 'updated' THEN
+          RAISE EXCEPTION 'falha de auditoria injetada pelo teste';
+        END IF;
+        RETURN NEW;
+      END;
+      $$;
+      CREATE TRIGGER fail_portal_account_update_audit
+      BEFORE INSERT ON portal_account_audit_events
+      FOR EACH ROW EXECUTE FUNCTION fail_portal_account_update_audit();
+    `);
+    const rolledBackAccountUpdate = await updateAccountRoute(
+      localApiRequest(`/api/admin/accounts/${userId}`, {
+        method: "PATCH",
+        headers: adminHeaders,
+        body: {
+          active: false,
+          role: "administrator",
+          personnelId: null,
+        },
+      }),
+      { params: Promise.resolve({ id: userId }) },
+    );
+    assert.equal(rolledBackAccountUpdate.status, 503);
+    const accountAfterRolledBackUpdate = await client.query<{
+      role: string;
+      banned: boolean;
+    }>(
+      `SELECT role, banned
+       FROM portal_auth_users
+       WHERE id = $1::uuid`,
+      [userId],
+    );
+    assert.deepEqual(accountAfterRolledBackUpdate.rows[0], {
+      role: "user",
+      banned: false,
+    });
+    const linkAfterRolledBackUpdate = await client.query<{
+      personnelId: string;
+    }>(
+      `SELECT personnel_id::text AS "personnelId"
+       FROM portal_account_personnel_links
+       WHERE user_id = $1::uuid`,
+      [userId],
+    );
+    assert.deepEqual(linkAfterRolledBackUpdate.rows, [{ personnelId }]);
+    const sessionsAfterRolledBackUpdate = await client.query<{ count: string }>(
+      `SELECT count(*)::text AS count
+       FROM portal_auth_sessions
+       WHERE user_id = $1::uuid`,
+      [userId],
+    );
+    assert.equal(sessionsAfterRolledBackUpdate.rows[0].count, "1");
+    await client.query(`
+      DROP TRIGGER fail_portal_account_update_audit ON portal_account_audit_events;
+      DROP FUNCTION fail_portal_account_update_audit();
+    `);
 
     const unauthenticatedDraftList = await listServicePassageDraftsRoute(
       localApiRequest("/api/service-passages/drafts"),
@@ -277,14 +684,75 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
     assert.equal(unauthenticatedDraftCreate.status, 401);
 
     const passageDraftData = makeServicePassageDraftData(personnelId);
-    const viewerCreationKey = randomUUID();
-    const viewerDraftCreationRequests = await Promise.all([
+    const forgedSnapshots: Array<
+      Partial<
+        Pick<
+          typeof passageDraftData.generalData,
+          "auxiliaryName" | "auxiliaryFullName" | "auxiliaryRank" | "auxiliaryCategory"
+        >
+      >
+    > = [
+      { auxiliaryName: "FICTÍCIO ADULTERADO" },
+      { auxiliaryFullName: "Nome fictício adulterado" },
+      { auxiliaryRank: "Major" },
+      { auxiliaryCategory: "officer" },
+    ];
+    for (const forgedSnapshot of forgedSnapshots) {
+      const forgedSnapshotResponse = await createServicePassageDraftRoute(
+        localApiRequest("/api/service-passages/drafts", {
+          method: "POST",
+          headers: userHeaders,
+          body: {
+            idempotencyKey: randomUUID(),
+            data: {
+              ...passageDraftData,
+              generalData: {
+                ...passageDraftData.generalData,
+                ...forgedSnapshot,
+              },
+            },
+          },
+        }),
+      );
+      assert.equal(forgedSnapshotResponse.status, 400);
+      const forgedSnapshotBody = (await forgedSnapshotResponse.json()) as {
+        error: string;
+      };
+      assert.match(forgedSnapshotBody.error, /snapshot.*cadastro central/i);
+    }
+    const missingPersonnelSnapshot = await createServicePassageDraftRoute(
+      localApiRequest("/api/service-passages/drafts", {
+        method: "POST",
+        headers: userHeaders,
+        body: {
+          idempotencyKey: randomUUID(),
+          data: {
+            ...passageDraftData,
+            generalData: {
+              ...passageDraftData.generalData,
+              auxiliaryId: randomUUID(),
+            },
+          },
+        },
+      }),
+    );
+    assert.equal(missingPersonnelSnapshot.status, 400);
+    const partialSnapshotDraftCount = await client.query<{ count: string }>(
+      `SELECT count(*)::text AS count
+       FROM service_passage_drafts
+       WHERE created_by = $1::uuid`,
+      [userId],
+    );
+    assert.equal(partialSnapshotDraftCount.rows[0].count, "0");
+
+    const userCreationKey = randomUUID();
+    const userDraftCreationRequests = await Promise.all([
       createServicePassageDraftRoute(
         localApiRequest("/api/service-passages/drafts", {
           method: "POST",
-          headers: viewerHeaders,
+          headers: userHeaders,
           body: {
-            idempotencyKey: viewerCreationKey,
+            idempotencyKey: userCreationKey,
             data: passageDraftData,
           },
         }),
@@ -292,20 +760,20 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
       createServicePassageDraftRoute(
         localApiRequest("/api/service-passages/drafts", {
           method: "POST",
-          headers: viewerHeaders,
+          headers: userHeaders,
           body: {
-            idempotencyKey: viewerCreationKey,
+            idempotencyKey: userCreationKey,
             data: passageDraftData,
           },
         }),
       ),
     ]);
     assert.deepEqual(
-      viewerDraftCreationRequests.map(({ status }) => status).sort(),
+      userDraftCreationRequests.map(({ status }) => status).sort(),
       [200, 201],
     );
-    const viewerDraftCreationResults = await Promise.all(
-      viewerDraftCreationRequests.map(async (response) => ({
+    const userDraftCreationResults = await Promise.all(
+      userDraftCreationRequests.map(async (response) => ({
         status: response.status,
         result: (await response.json()) as {
           data: {
@@ -318,25 +786,25 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
         },
       })),
     );
-    const viewerDraftResult = viewerDraftCreationResults.find(
+    const userDraftResult = userDraftCreationResults.find(
       ({ result }) => result.created,
     );
-    const concurrentReplay = viewerDraftCreationResults.find(
+    const concurrentReplay = userDraftCreationResults.find(
       ({ result }) => result.replayed,
     );
-    assert.ok(viewerDraftResult);
+    assert.ok(userDraftResult);
     assert.ok(concurrentReplay);
-    const viewerDraftId = viewerDraftResult.result.data.id;
-    assert.equal(concurrentReplay.result.data.id, viewerDraftId);
-    assert.equal(viewerDraftResult.result.data.draftVersion, 1);
-    assert.deepEqual(viewerDraftResult.result.data.data, passageDraftData);
+    const userDraftId = userDraftResult.result.data.id;
+    assert.equal(concurrentReplay.result.data.id, userDraftId);
+    assert.equal(userDraftResult.result.data.draftVersion, 1);
+    assert.deepEqual(userDraftResult.result.data.data, passageDraftData);
 
     const idempotentDraftCreate = await createServicePassageDraftRoute(
       localApiRequest("/api/service-passages/drafts", {
         method: "POST",
-        headers: viewerHeaders,
+        headers: userHeaders,
         body: {
-          idempotencyKey: viewerCreationKey,
+          idempotencyKey: userCreationKey,
           data: passageDraftData,
         },
       }),
@@ -347,16 +815,16 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
       created: boolean;
       replayed: boolean;
     };
-    assert.equal(idempotentDraftResult.data.id, viewerDraftId);
+    assert.equal(idempotentDraftResult.data.id, userDraftId);
     assert.equal(idempotentDraftResult.created, false);
     assert.equal(idempotentDraftResult.replayed, true);
 
     const conflictingDraftCreate = await createServicePassageDraftRoute(
       localApiRequest("/api/service-passages/drafts", {
         method: "POST",
-        headers: viewerHeaders,
+        headers: userHeaders,
         body: {
-          idempotencyKey: viewerCreationKey,
+          idempotencyKey: userCreationKey,
           data: {
             ...passageDraftData,
             generalData: {
@@ -384,59 +852,111 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
       data: { id: string };
     };
 
-    const viewerDraftListResponse = await listServicePassageDraftsRoute(
+    const userDraftListResponse = await listServicePassageDraftsRoute(
       localApiRequest("/api/service-passages/drafts", {
-        headers: viewerHeaders,
+        headers: userHeaders,
       }),
     );
-    assert.equal(viewerDraftListResponse.status, 200);
-    const viewerDraftList = (await viewerDraftListResponse.json()) as {
-      data: Array<{ id: string }>;
+    assert.equal(userDraftListResponse.status, 200);
+    const userDraftList = (await userDraftListResponse.json()) as {
+      data: Array<{ id: string; canEdit: boolean }>;
     };
     assert.deepEqual(
-      viewerDraftList.data.map(({ id }) => id),
-      [viewerDraftId],
+      userDraftList.data
+        .map(({ id, canEdit }) => ({ id, canEdit }))
+        .sort((left, right) => left.id.localeCompare(right.id)),
+      [
+        { id: adminDraftResult.data.id, canEdit: false },
+        { id: userDraftId, canEdit: true },
+      ].sort((left, right) => left.id.localeCompare(right.id)),
     );
 
-    const viewerCannotReadAdminDraft = await getServicePassageDraftRoute(
+    const userCanReadAdminDraft = await getServicePassageDraftRoute(
       localApiRequest(
         `/api/service-passages/drafts/${adminDraftResult.data.id}`,
-        { headers: viewerHeaders },
+        { headers: userHeaders },
       ),
       { params: Promise.resolve({ id: adminDraftResult.data.id }) },
     );
-    assert.equal(viewerCannotReadAdminDraft.status, 403);
+    assert.equal(userCanReadAdminDraft.status, 200);
+    const userCanReadAdminDraftBody = (await userCanReadAdminDraft.json()) as {
+      data: { canEdit: boolean };
+    };
+    assert.equal(userCanReadAdminDraftBody.data.canEdit, false);
 
-    const viewerCannotUpdateAdminDraft = await updateServicePassageDraftRoute(
+    const userCannotUpdateAdminDraft = await updateServicePassageDraftRoute(
       localApiRequest(
         `/api/service-passages/drafts/${adminDraftResult.data.id}`,
         {
           method: "PUT",
-          headers: viewerHeaders,
+          headers: userHeaders,
           body: { expectedVersion: 1, data: passageDraftData },
         },
       ),
       { params: Promise.resolve({ id: adminDraftResult.data.id }) },
     );
-    assert.equal(viewerCannotUpdateAdminDraft.status, 403);
+    assert.equal(userCannotUpdateAdminDraft.status, 403);
 
-    const adminCanReadViewerDraft = await getServicePassageDraftRoute(
-      localApiRequest(`/api/service-passages/drafts/${viewerDraftId}`, {
+    const adminCanReadUserDraft = await getServicePassageDraftRoute(
+      localApiRequest(`/api/service-passages/drafts/${userDraftId}`, {
         headers: adminHeaders,
       }),
-      { params: Promise.resolve({ id: viewerDraftId }) },
+      { params: Promise.resolve({ id: userDraftId }) },
     );
-    assert.equal(adminCanReadViewerDraft.status, 200);
+    assert.equal(adminCanReadUserDraft.status, 200);
+    const adminCanReadUserDraftBody = (await adminCanReadUserDraft.json()) as {
+      data: { canEdit: boolean };
+    };
+    assert.equal(adminCanReadUserDraftBody.data.canEdit, true);
 
-    const adminCannotUpdateViewerDraft = await updateServicePassageDraftRoute(
-      localApiRequest(`/api/service-passages/drafts/${viewerDraftId}`, {
+    await client.query(
+      `UPDATE personnel
+       SET full_name = 'Militar fictício atualizado',
+           war_name = 'FICTÍCIO ETAPA14 ATUALIZADO',
+           rank = '3º Sargento'
+       WHERE id = $1::uuid`,
+      [personnelId],
+    );
+    const refreshedSnapshotResponse = await updateServicePassageDraftRoute(
+      localApiRequest(`/api/service-passages/drafts/${userDraftId}`, {
         method: "PUT",
-        headers: adminHeaders,
-        body: { expectedVersion: 1, data: passageDraftData },
+        headers: userHeaders,
+        body: {
+          expectedVersion: 1,
+          data: toServicePassageDraftRequestData(passageDraftData),
+        },
       }),
-      { params: Promise.resolve({ id: viewerDraftId }) },
+      { params: Promise.resolve({ id: userDraftId }) },
     );
-    assert.equal(adminCannotUpdateViewerDraft.status, 403);
+    assert.equal(refreshedSnapshotResponse.status, 200);
+    const refreshedSnapshotBody = (await refreshedSnapshotResponse.json()) as {
+      data: { draftVersion: number; data: ServicePassageDraftData };
+    };
+    assert.equal(refreshedSnapshotBody.data.draftVersion, 2);
+    assert.equal(
+      refreshedSnapshotBody.data.data.generalData.auxiliaryName,
+      "FICTÍCIO ETAPA14 ATUALIZADO",
+    );
+    assert.equal(
+      refreshedSnapshotBody.data.data.generalData.auxiliaryFullName,
+      "Militar fictício atualizado",
+    );
+    assert.equal(
+      refreshedSnapshotBody.data.data.generalData.auxiliaryRank,
+      "3º Sargento",
+    );
+    assert.equal(
+      refreshedSnapshotBody.data.data.fuelings.entries[0].responsible,
+      "FICTÍCIO ETAPA14 ATUALIZADO",
+    );
+    await client.query(
+      `UPDATE personnel
+       SET full_name = 'Militar fictício de autenticação',
+           war_name = 'FICTÍCIO ETAPA14',
+           rank = 'Cabo'
+       WHERE id = $1::uuid`,
+      [personnelId],
+    );
 
     const editedPassageDraftData: ServicePassageDraftData = {
       ...passageDraftData,
@@ -460,12 +980,15 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
     };
     const submitConcurrentUpdate = (data: ServicePassageDraftData) =>
       updateServicePassageDraftRoute(
-        localApiRequest(`/api/service-passages/drafts/${viewerDraftId}`, {
+        localApiRequest(`/api/service-passages/drafts/${userDraftId}`, {
           method: "PUT",
-          headers: viewerHeaders,
-          body: { expectedVersion: 1, data },
+          headers: userHeaders,
+          body: {
+            expectedVersion: 2,
+            data: toServicePassageDraftRequestData(data),
+          },
         }),
-        { params: Promise.resolve({ id: viewerDraftId }) },
+        { params: Promise.resolve({ id: userDraftId }) },
       );
     const concurrentUpdates = await Promise.all([
       submitConcurrentUpdate(editedPassageDraftData),
@@ -479,27 +1002,27 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
       ({ status }) => status === 200,
     );
     assert.ok(successfulUpdate);
-    const viewerDraftUpdatedResult = (await successfulUpdate.json()) as {
+    const userDraftUpdatedResult = (await successfulUpdate.json()) as {
       data: { draftVersion: number; data: ServicePassageDraftData };
     };
-    assert.equal(viewerDraftUpdatedResult.data.draftVersion, 2);
+    assert.equal(userDraftUpdatedResult.data.draftVersion, 3);
     assert.ok(
       [
         editedPassageDraftData.vehicleData["APS-112"].notes,
         concurrentAlternativeData.vehicleData["APS-112"].notes,
       ].includes(
-        viewerDraftUpdatedResult.data.data.vehicleData["APS-112"].notes,
+        userDraftUpdatedResult.data.data.vehicleData["APS-112"].notes,
       ),
     );
-    const persistedDraftData = viewerDraftUpdatedResult.data.data;
+    const persistedDraftData = userDraftUpdatedResult.data.data;
 
     const staleDraftUpdate = await updateServicePassageDraftRoute(
-      localApiRequest(`/api/service-passages/drafts/${viewerDraftId}`, {
+      localApiRequest(`/api/service-passages/drafts/${userDraftId}`, {
         method: "PUT",
-        headers: viewerHeaders,
+        headers: userHeaders,
         body: { expectedVersion: 1, data: passageDraftData },
       }),
-      { params: Promise.resolve({ id: viewerDraftId }) },
+      { params: Promise.resolve({ id: userDraftId }) },
     );
     assert.equal(staleDraftUpdate.status, 409);
 
@@ -510,10 +1033,10 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
       `SELECT created_by::text AS "createdBy", updated_by::text AS "updatedBy"
        FROM service_passage_drafts
        WHERE id = $1::uuid`,
-      [viewerDraftId],
+      [userDraftId],
     );
-    assert.equal(persistedOwner.rows[0].createdBy, viewerId);
-    assert.equal(persistedOwner.rows[0].updatedBy, viewerId);
+    assert.equal(persistedOwner.rows[0].createdBy, userId);
+    assert.equal(persistedOwner.rows[0].updatedBy, userId);
     const persistedPersonnelReferences = await client.query<{
       role: string;
       personnelId: string;
@@ -522,7 +1045,7 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
        FROM service_passage_draft_personnel_refs
        WHERE draft_id = $1::uuid
        ORDER BY reference_key`,
-      [viewerDraftId],
+      [userDraftId],
     );
     assert.equal(persistedPersonnelReferences.rowCount, 3);
     assert.ok(
@@ -531,30 +1054,56 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
       ),
     );
 
+    const adminUpdateOfUserDraft = await updateServicePassageDraftRoute(
+      localApiRequest(`/api/service-passages/drafts/${userDraftId}`, {
+        method: "PUT",
+        headers: adminHeaders,
+        body: { expectedVersion: 3, data: persistedDraftData },
+      }),
+      { params: Promise.resolve({ id: userDraftId }) },
+    );
+    assert.equal(adminUpdateOfUserDraft.status, 200);
+    const adminUpdatedDraftBody = (await adminUpdateOfUserDraft.json()) as {
+      data: { draftVersion: number; data: ServicePassageDraftData };
+    };
+    assert.equal(adminUpdatedDraftBody.data.draftVersion, 4);
+    assert.deepEqual(adminUpdatedDraftBody.data.data, persistedDraftData);
+    const updatedByAdministrator = await client.query<{
+      createdBy: string;
+      updatedBy: string;
+    }>(
+      `SELECT created_by::text AS "createdBy", updated_by::text AS "updatedBy"
+       FROM service_passage_drafts
+       WHERE id = $1::uuid`,
+      [userDraftId],
+    );
+    assert.equal(updatedByAdministrator.rows[0].createdBy, userId);
+    assert.equal(updatedByAdministrator.rows[0].updatedBy, adminId);
+
     await closePersonnelPool();
     const recoveredDraft = await getServicePassageDraftRoute(
-      localApiRequest(`/api/service-passages/drafts/${viewerDraftId}`, {
-        headers: viewerHeaders,
+      localApiRequest(`/api/service-passages/drafts/${userDraftId}`, {
+        headers: userHeaders,
       }),
-      { params: Promise.resolve({ id: viewerDraftId }) },
+      { params: Promise.resolve({ id: userDraftId }) },
     );
     assert.equal(recoveredDraft.status, 200);
     const recoveredDraftResult = (await recoveredDraft.json()) as {
       data: { draftVersion: number; data: ServicePassageDraftData };
     };
-    assert.equal(recoveredDraftResult.data.draftVersion, 2);
+    assert.equal(recoveredDraftResult.data.draftVersion, 4);
     assert.deepEqual(recoveredDraftResult.data.data, persistedDraftData);
 
     const partialFinalization = await finalizeServicePassageDraftRoute(
       localApiRequest(
-        `/api/service-passages/drafts/${viewerDraftId}/finalize`,
+        `/api/service-passages/drafts/${userDraftId}/finalize`,
         {
           method: "POST",
-          headers: viewerHeaders,
-          body: { expectedVersion: 2 },
+          headers: userHeaders,
+          body: { expectedVersion: 4 },
         },
       ),
-      { params: Promise.resolve({ id: viewerDraftId }) },
+      { params: Promise.resolve({ id: userDraftId }) },
     );
     assert.equal(partialFinalization.status, 400);
     const partialFinalizationError = (await partialFinalization.json()) as {
@@ -565,7 +1114,7 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
       `SELECT count(*)::text AS count
        FROM service_passages
        WHERE source_draft_id = $1::uuid`,
-      [viewerDraftId],
+      [userDraftId],
     );
     assert.equal(partialPassageCount.rows[0].count, "0");
 
@@ -587,7 +1136,15 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
       generalData: {
         ...finalizablePassageDraftData.generalData,
         auxiliaryName: "",
+        auxiliaryId: null,
+        auxiliaryFullName: null,
+        auxiliaryRank: null,
+        auxiliaryCategory: null,
         driverName: "",
+        driverId: null,
+        driverFullName: null,
+        driverRank: null,
+        driverCategory: null,
       },
       fuelings: {
         ...finalizablePassageDraftData.fuelings,
@@ -602,7 +1159,7 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
     const invalidDraftResponse = await createServicePassageDraftRoute(
       localApiRequest("/api/service-passages/drafts", {
         method: "POST",
-        headers: viewerHeaders,
+        headers: userHeaders,
         body: {
           idempotencyKey: randomUUID(),
           data: invalidFinalizationData,
@@ -619,7 +1176,7 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
           `/api/service-passages/drafts/${invalidDraftBody.data.id}/finalize`,
           {
             method: "POST",
-            headers: viewerHeaders,
+            headers: userHeaders,
             body: { expectedVersion: 1 },
           },
         ),
@@ -647,7 +1204,7 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
     const finalizableDraftResponse = await createServicePassageDraftRoute(
       localApiRequest("/api/service-passages/drafts", {
         method: "POST",
-        headers: viewerHeaders,
+        headers: userHeaders,
         body: {
           idempotencyKey: randomUUID(),
           data: finalizablePassageDraftData,
@@ -674,19 +1231,19 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
       );
     assert.equal(unauthenticatedFinalization.status, 401);
 
-    const adminCannotFinalizeViewerDraft =
+    const userCannotFinalizeAdminDraft =
       await finalizeServicePassageDraftRoute(
         localApiRequest(
-          `/api/service-passages/drafts/${finalizableDraftId}/finalize`,
+          `/api/service-passages/drafts/${adminDraftResult.data.id}/finalize`,
           {
             method: "POST",
-            headers: adminHeaders,
+            headers: userHeaders,
             body: { expectedVersion: 1 },
           },
         ),
-        { params: Promise.resolve({ id: finalizableDraftId }) },
+        { params: Promise.resolve({ id: adminDraftResult.data.id }) },
       );
-    assert.equal(adminCannotFinalizeViewerDraft.status, 403);
+    assert.equal(userCannotFinalizeAdminDraft.status, 403);
 
     const finalizationRequests = await Promise.all([
       finalizeServicePassageDraftRoute(
@@ -694,7 +1251,7 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
           `/api/service-passages/drafts/${finalizableDraftId}/finalize`,
           {
             method: "POST",
-            headers: viewerHeaders,
+            headers: userHeaders,
             body: { expectedVersion: 1 },
           },
         ),
@@ -705,7 +1262,7 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
           `/api/service-passages/drafts/${finalizableDraftId}/finalize`,
           {
             method: "POST",
-            headers: viewerHeaders,
+            headers: userHeaders,
             body: { expectedVersion: 1 },
           },
         ),
@@ -767,8 +1324,8 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
       [finalizedPassageId, finalizableDraftId],
     );
     assert.equal(finalizedHeader.rowCount, 1);
-    assert.equal(finalizedHeader.rows[0].createdBy, viewerId);
-    assert.equal(finalizedHeader.rows[0].finalizedBy, viewerId);
+    assert.equal(finalizedHeader.rows[0].createdBy, userId);
+    assert.equal(finalizedHeader.rows[0].finalizedBy, userId);
     assert.equal(finalizedHeader.rows[0].status, "finalized");
     assert.equal(
       finalizedHeader.rows[0].officerName,
@@ -843,7 +1400,7 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
     const finalizedDraftRead = await getServicePassageDraftRoute(
       localApiRequest(
         `/api/service-passages/drafts/${finalizableDraftId}`,
-        { headers: viewerHeaders },
+        { headers: userHeaders },
       ),
       { params: Promise.resolve({ id: finalizableDraftId }) },
     );
@@ -860,7 +1417,7 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
         `/api/service-passages/drafts/${finalizableDraftId}`,
         {
           method: "PUT",
-          headers: viewerHeaders,
+          headers: userHeaders,
           body: {
             expectedVersion: 2,
             data: finalizablePassageDraftData,
@@ -870,10 +1427,26 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
       { params: Promise.resolve({ id: finalizableDraftId }) },
     );
     assert.equal(finalizedDraftUpdate.status, 409);
+    const administratorCannotEditFinalizedDraft =
+      await updateServicePassageDraftRoute(
+        localApiRequest(
+          `/api/service-passages/drafts/${finalizableDraftId}`,
+          {
+            method: "PUT",
+            headers: adminHeaders,
+            body: {
+              expectedVersion: 2,
+              data: finalizablePassageDraftData,
+            },
+          },
+        ),
+        { params: Promise.resolve({ id: finalizableDraftId }) },
+      );
+    assert.equal(administratorCannotEditFinalizedDraft.status, 409);
 
     const finalizedDraftList = await listServicePassageDraftsRoute(
       localApiRequest("/api/service-passages/drafts", {
-        headers: viewerHeaders,
+        headers: userHeaders,
       }),
     );
     const finalizedDraftListBody = (await finalizedDraftList.json()) as {
@@ -885,25 +1458,25 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
       ),
     );
 
-    const viewerPassageHistoryResponse =
+    const userPassageHistoryResponse =
       await listServicePassageHistoryRoute(
         localApiRequest("/api/service-passages/history", {
-          headers: viewerHeaders,
+          headers: userHeaders,
         }),
       );
-    assert.equal(viewerPassageHistoryResponse.status, 200);
-    const viewerPassageHistory = (await viewerPassageHistoryResponse.json()) as {
+    assert.equal(userPassageHistoryResponse.status, 200);
+    const userPassageHistory = (await userPassageHistoryResponse.json()) as {
       data: {
         drafts: Array<{ id: string }>;
         finalized: Array<{ id: string; servicePassageId: string }>;
       };
     };
     assert.deepEqual(
-      viewerPassageHistory.data.finalized.map(({ id }) => id),
+      userPassageHistory.data.finalized.map(({ id }) => id),
       [finalizableDraftId],
     );
     assert.ok(
-      !viewerPassageHistory.data.drafts.some(
+      !userPassageHistory.data.drafts.some(
         ({ id }) => id === finalizableDraftId,
       ),
     );
@@ -924,6 +1497,78 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
       ),
     );
 
+    const adminFinalizationDraftResponse =
+      await createServicePassageDraftRoute(
+        localApiRequest("/api/service-passages/drafts", {
+          method: "POST",
+          headers: userHeaders,
+          body: {
+            idempotencyKey: randomUUID(),
+            data: finalizablePassageDraftData,
+          },
+        }),
+      );
+    assert.equal(adminFinalizationDraftResponse.status, 201);
+    const adminFinalizationDraftBody =
+      (await adminFinalizationDraftResponse.json()) as {
+        data: { id: string };
+      };
+    const adminFinalizedUserDraftId = adminFinalizationDraftBody.data.id;
+    const administratorFinalization =
+      await finalizeServicePassageDraftRoute(
+        localApiRequest(
+          `/api/service-passages/drafts/${adminFinalizedUserDraftId}/finalize`,
+          {
+            method: "POST",
+            headers: adminHeaders,
+            body: { expectedVersion: 1 },
+          },
+        ),
+        { params: Promise.resolve({ id: adminFinalizedUserDraftId }) },
+      );
+    assert.equal(administratorFinalization.status, 200);
+    const administratorFinalizationBody =
+      (await administratorFinalization.json()) as {
+        data: {
+          status: string;
+          canEdit: boolean;
+          servicePassageId: string;
+        };
+      };
+    assert.equal(administratorFinalizationBody.data.status, "finalized");
+    assert.equal(administratorFinalizationBody.data.canEdit, false);
+    const administratorFinalizedOwner = await client.query<{
+      createdBy: string;
+      finalizedBy: string;
+    }>(
+      `SELECT
+         created_by::text AS "createdBy",
+         finalized_by::text AS "finalizedBy"
+       FROM service_passages
+       WHERE id = $1::uuid`,
+      [administratorFinalizationBody.data.servicePassageId],
+    );
+    assert.deepEqual(administratorFinalizedOwner.rows[0], {
+      createdBy: userId,
+      finalizedBy: adminId,
+    });
+    const userHistoryAfterAdministratorFinalization =
+      await listServicePassageHistoryRoute(
+        localApiRequest("/api/service-passages/history", {
+          headers: userHeaders,
+        }),
+      );
+    assert.equal(userHistoryAfterAdministratorFinalization.status, 200);
+    const userHistoryAfterAdministratorFinalizationBody =
+      (await userHistoryAfterAdministratorFinalization.json()) as {
+        data: { finalized: Array<{ id: string }> };
+      };
+    assert.ok(
+      userHistoryAfterAdministratorFinalizationBody.data.finalized.some(
+        ({ id }) => id === adminFinalizedUserDraftId,
+      ),
+    );
+
     const otherOwnerFinalizedPassages = await listFinalizedServicePassages(
       adminId,
       false,
@@ -938,14 +1583,65 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
       publicPassageCountBefore.rows[0].count,
     );
 
-    const deniedAccounts = await listAccountsRoute(
-      localApiRequest("/api/admin/accounts", { headers: viewerHeaders }),
+    const permittedAccounts = await listAccountsRoute(
+      localApiRequest("/api/admin/accounts", { headers: userHeaders }),
     );
-    assert.equal(deniedAccounts.status, 403);
+    assert.equal(permittedAccounts.status, 200);
+    const permittedAccountsBody = (await permittedAccounts.json()) as {
+      data: Array<{ id: string; role: string }>;
+    };
+    assert.ok(
+      permittedAccountsBody.data.some(
+        ({ id, role }) => id === userId && role === "user",
+      ),
+    );
+    const userCannotCreateAccount = await createAccountRoute(
+      localApiRequest("/api/admin/accounts", {
+        method: "POST",
+        headers: userHeaders,
+        body: {},
+      }),
+    );
+    assert.equal(userCannotCreateAccount.status, 403);
+    const userCannotUpdateAccount = await updateAccountRoute(
+      localApiRequest(`/api/admin/accounts/${adminId}`, {
+        method: "PATCH",
+        headers: userHeaders,
+        body: { role: "user" },
+      }),
+      { params: Promise.resolve({ id: adminId }) },
+    );
+    assert.equal(userCannotUpdateAccount.status, 403);
+    const permittedPersonnelList = await listPersonnelRoute(
+      localApiRequest("/api/admin/personnel", { headers: userHeaders }),
+    );
+    assert.equal(permittedPersonnelList.status, 200);
+    const userCannotCreatePersonnel = await createPersonnelRoute(
+      localApiRequest("/api/admin/personnel", {
+        method: "POST",
+        headers: userHeaders,
+        body: {},
+      }),
+    );
+    assert.equal(userCannotCreatePersonnel.status, 403);
+    const permittedUnavailabilities = await listUnavailabilitiesRoute(
+      localApiRequest("/api/admin/unavailabilities", {
+        headers: userHeaders,
+      }),
+    );
+    assert.equal(permittedUnavailabilities.status, 200);
+    const userCannotCreateUnavailability = await createUnavailabilityRoute(
+      localApiRequest("/api/admin/unavailabilities", {
+        method: "POST",
+        headers: userHeaders,
+        body: {},
+      }),
+    );
+    assert.equal(userCannotCreateUnavailability.status, 403);
     const permittedPersonnel = await getPersonnelOptionsRoute(
       localApiRequest(
         "/api/personnel/options?date=2026-11-13",
-        { headers: viewerHeaders },
+        { headers: userHeaders },
       ),
     );
     assert.equal(permittedPersonnel.status, 200);
@@ -970,14 +1666,14 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
       ].sort(),
     );
 
-    const viewerDeniedGeneration = await startGenerationRoute(
+    const userGenerationRequest = await startGenerationRoute(
       localApiRequest("/api/admin/scale-generation/jobs", {
         method: "POST",
-        headers: viewerHeaders,
+        headers: userHeaders,
         body: {},
       }),
     );
-    assert.equal(viewerDeniedGeneration.status, 403);
+    assert.equal(userGenerationRequest.status, 400);
 
     const csrfDenied = await createAccountRoute(
       localApiRequest("/api/admin/accounts", {
@@ -993,18 +1689,18 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
     assert.equal(csrfDenied.status, 403);
 
     const roleUpdatedResponse = await updateAccountRoute(
-      localApiRequest(`/api/admin/accounts/${viewerId}`, {
+      localApiRequest(`/api/admin/accounts/${userId}`, {
         method: "PATCH",
         headers: adminHeaders,
         body: { role: "scale_manager" },
       }),
-      { params: Promise.resolve({ id: viewerId }) },
+      { params: Promise.resolve({ id: userId }) },
     );
-    assert.equal(roleUpdatedResponse.status, 200);
-    const updatedViewerSession = await runtimeAuth.api.getSession({
-      headers: viewerHeaders,
+    assert.equal(roleUpdatedResponse.status, 400);
+    const updatedUserSession = await runtimeAuth.api.getSession({
+      headers: userHeaders,
     });
-    assert.equal(updatedViewerSession?.user.role, "scale_manager");
+    assert.equal(updatedUserSession?.user.role, "user");
 
     const candidates = await insertFictitiousCandidates(client);
     const databaseGenerationTime = await client.query<{
@@ -1012,6 +1708,7 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
     }>("SELECT now() + interval '1 second' AS \"generatedAt\"");
     const jobForAudit = {
       ...makeFictitiousScaleJob(candidates),
+      createdBy: adminId,
       updatedAt: databaseGenerationTime.rows[0].generatedAt.toISOString(),
     };
     const saved = await persistCompletedGenerationJob(jobForAudit);
@@ -1044,12 +1741,25 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
     );
     assert.equal(requestDecisionResponse.status, 200);
 
-    const managerDeniedDecision = await decideSavedGenerationRoute(
+    const otherUserSavedDetailResponse = await getSavedGenerationRoute(
+      localApiRequest(
+        `/api/admin/scale-generation/saved/${saved.draft.id}`,
+        { headers: userHeaders },
+      ),
+      { params: Promise.resolve({ id: saved.draft.id }) },
+    );
+    assert.equal(otherUserSavedDetailResponse.status, 200);
+    const otherUserSavedDetail = (await otherUserSavedDetailResponse.json()) as {
+      data: { canEdit: boolean };
+    };
+    assert.equal(otherUserSavedDetail.data.canEdit, false);
+
+    const otherUserDeniedDecision = await decideSavedGenerationRoute(
       localApiRequest(
         `/api/admin/scale-generation/saved/${saved.draft.id}/decision`,
         {
           method: "POST",
-          headers: viewerHeaders,
+          headers: userHeaders,
           body: {
             decision: "rejected",
             expectedVersion: 3,
@@ -1060,7 +1770,56 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
       ),
       { params: Promise.resolve({ id: saved.draft.id }) },
     );
-    assert.equal(managerDeniedDecision.status, 403);
+    assert.equal(otherUserDeniedDecision.status, 403);
+
+    const userOwnedSaved = await persistCompletedGenerationJob({
+      ...makeFictitiousScaleJob(candidates, "2026-12-01"),
+      createdBy: userId,
+    });
+    for (const [toStatus, expectedVersion] of [
+      ["in_review", 1],
+      ["awaiting_approval", 2],
+    ] as const) {
+      const userTransition = await transitionSavedGenerationRoute(
+        localApiRequest(
+          `/api/admin/scale-generation/saved/${userOwnedSaved.draft.id}`,
+          {
+            method: "PATCH",
+            headers: userHeaders,
+            body: {
+              toStatus,
+              expectedVersion,
+              idempotencyKey: randomUUID(),
+              observation: "Revisão fictícia do próprio usuário.",
+            },
+          },
+        ),
+        { params: Promise.resolve({ id: userOwnedSaved.draft.id }) },
+      );
+      assert.equal(userTransition.status, 200);
+    }
+    const userOwnDecision = await decideSavedGenerationRoute(
+      localApiRequest(
+        `/api/admin/scale-generation/saved/${userOwnedSaved.draft.id}/decision`,
+        {
+          method: "POST",
+          headers: userHeaders,
+          body: {
+            decision: "approved",
+            expectedVersion: 3,
+            idempotencyKey: randomUUID(),
+            justification: "Decisão fictícia sobre geração própria.",
+          },
+        },
+      ),
+      { params: Promise.resolve({ id: userOwnedSaved.draft.id }) },
+    );
+    assert.equal(userOwnDecision.status, 200);
+    const userOwnDecisionBody = (await userOwnDecision.json()) as {
+      data: { event: { actorId: string; decision: string } };
+    };
+    assert.equal(userOwnDecisionBody.data.event.actorId, userId);
+    assert.equal(userOwnDecisionBody.data.event.decision, "approved");
 
     const detailBeforeDecisionResponse = await getSavedGenerationRoute(
       localApiRequest(
@@ -1241,13 +2000,20 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
     assert.equal(detailAfterDecision.data.experimentalDecision, "approved");
     assert.equal(JSON.stringify(detailAfterDecision.data.result), originalResult);
     await closePersonnelPool();
-    const recoveredDecision = await getSavedGeneration(saved.draft.id);
+    const recoveredDecision = await getSavedGeneration(
+      saved.draft.id,
+      adminId,
+      true,
+    );
     assert.equal(recoveredDecision.experimentalDecision, "approved");
     assert.equal(recoveredDecision.mathematicalStatus, "FEASIBLE");
     assert.equal(JSON.stringify(recoveredDecision.result), originalResult);
 
     const overlappingSaved = await persistCompletedGenerationJob(
-      makeFictitiousScaleJob(candidates),
+      {
+        ...makeFictitiousScaleJob(candidates),
+        createdBy: adminId,
+      },
     );
     for (const [toStatus, expectedVersion] of [
       ["in_review", 1],
@@ -1359,16 +2125,16 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
     assert.equal(eventsBody.data[2].decision, "approved");
 
     const deactivateResponse = await updateAccountRoute(
-      localApiRequest(`/api/admin/accounts/${viewerId}`, {
+      localApiRequest(`/api/admin/accounts/${userId}`, {
         method: "PATCH",
         headers: adminHeaders,
         body: { active: false },
       }),
-      { params: Promise.resolve({ id: viewerId }) },
+      { params: Promise.resolve({ id: userId }) },
     );
     assert.equal(deactivateResponse.status, 200);
     assert.equal(
-      await runtimeAuth.api.getSession({ headers: viewerHeaders }),
+      await runtimeAuth.api.getSession({ headers: userHeaders }),
       null,
     );
     await client.query("DELETE FROM portal_auth_rate_limits");
@@ -1381,14 +2147,63 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
     assert.equal(inactiveLogin.status, 403);
 
     const reactivateResponse = await updateAccountRoute(
-      localApiRequest(`/api/admin/accounts/${viewerId}`, {
+      localApiRequest(`/api/admin/accounts/${userId}`, {
         method: "PATCH",
         headers: adminHeaders,
         body: { active: true },
       }),
-      { params: Promise.resolve({ id: viewerId }) },
+      { params: Promise.resolve({ id: userId }) },
     );
     assert.equal(reactivateResponse.status, 200);
+    const accountHistory = await client.query<{
+      action: string;
+      actorId: string;
+      actorRole: string;
+      beforeData: { role: string; active: boolean; personnelId: string | null } | null;
+      afterData: { role: string; active: boolean; personnelId: string | null };
+    }>(
+      `SELECT
+         action,
+         actor_id::text AS "actorId",
+         actor_role AS "actorRole",
+         before_data AS "beforeData",
+         after_data AS "afterData"
+       FROM portal_account_audit_events
+       WHERE target_user_id = $1::uuid
+       ORDER BY occurred_at, id`,
+      [userId],
+    );
+    assert.equal(accountHistory.rowCount, 3);
+    assert.ok(
+      accountHistory.rows.every(
+        ({ actorId, actorRole }) =>
+          actorId === adminId && actorRole === "administrator",
+      ),
+    );
+    assert.deepEqual(
+      accountHistory.rows.map(({ action, beforeData, afterData }) => ({
+        action,
+        beforeData,
+        afterData,
+      })),
+      [
+        {
+          action: "created",
+          beforeData: null,
+          afterData: { role: "user", active: true, personnelId },
+        },
+        {
+          action: "updated",
+          beforeData: { role: "user", active: true, personnelId },
+          afterData: { role: "user", active: false, personnelId },
+        },
+        {
+          action: "updated",
+          beforeData: { role: "user", active: false, personnelId },
+          afterData: { role: "user", active: true, personnelId },
+        },
+      ],
+    );
 
     await client.query("DELETE FROM portal_auth_rate_limits");
     const activeAgainLogin = await runtimeAuth.handler(
@@ -1403,7 +2218,7 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
       `UPDATE portal_auth_sessions
        SET expires_at = now() - interval '1 minute'
        WHERE user_id = $1::uuid`,
-      [viewerId],
+      [userId],
     );
     assert.equal(
       await runtimeAuth.api.getSession({
@@ -1416,7 +2231,7 @@ test("autenticação local, contas, permissões e auditoria usam sessões persis
       localApiRequest(`/api/admin/accounts/${adminId}`, {
         method: "PATCH",
         headers: adminHeaders,
-        body: { role: "viewer" },
+        body: { role: "user" },
       }),
       { params: Promise.resolve({ id: adminId }) },
     );

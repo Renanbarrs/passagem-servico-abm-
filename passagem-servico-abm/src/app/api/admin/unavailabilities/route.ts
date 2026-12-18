@@ -34,7 +34,7 @@ export async function POST(request: Request) {
   try {
     const input = parseUnavailabilityInput(await readJson(request));
     return Response.json(
-      { data: await createUnavailability(input) },
+      { data: await createUnavailability(input, access) },
       { status: 201 },
     );
   } catch (error) {

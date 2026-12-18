@@ -180,8 +180,8 @@ export function createPortalAuth(options: PortalAuthOptions = {}) {
       admin({
         ac: portalAccessControl,
         roles: portalAuthRoles,
-        adminRoles: ["portal_admin"],
-        defaultRole: options.bootstrap ? "portal_admin" : "viewer",
+        adminRoles: ["administrator"],
+        defaultRole: options.bootstrap ? "administrator" : "user",
         bannedUserMessage:
           "Esta conta está inativa. Procure um administrador do Portal.",
       }),

@@ -19,6 +19,7 @@ export type GenerationJobStatus = "queued" | "running" | "completed" | "failed";
 
 export type GenerationJob = {
   id: string;
+  createdBy: string;
   status: GenerationJobStatus;
   createdAt: string;
   updatedAt: string;
@@ -50,7 +51,13 @@ export class GenerationJobConflictError extends Error {
   }
 }
 
-export function createGenerationJob(input: JobInput): GenerationJob {
+export function createGenerationJob(
+  input: JobInput,
+  createdBy: string,
+): GenerationJob {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(createdBy)) {
+    throw new Error("A tarefa de geração exige uma conta autenticada.");
+  }
   pruneJobs();
   if (runningJobId) {
     throw new GenerationJobConflictError(
@@ -61,6 +68,7 @@ export function createGenerationJob(input: JobInput): GenerationJob {
   const now = new Date().toISOString();
   const job: GenerationJob = {
     id: randomUUID(),
+    createdBy,
     status: "queued",
     createdAt: now,
     updatedAt: now,
@@ -74,6 +82,19 @@ export function createGenerationJob(input: JobInput): GenerationJob {
     void executeJob(job.id, input);
   });
   return job;
+}
+
+export function toPublicGenerationJob(job: GenerationJob) {
+  return {
+    id: job.id,
+    status: job.status,
+    createdAt: job.createdAt,
+    updatedAt: job.updatedAt,
+    ...(job.sourceSnapshotAt ? { sourceSnapshotAt: job.sourceSnapshotAt } : {}),
+    ...(job.error ? { error: job.error } : {}),
+    ...(job.result ? { result: job.result } : {}),
+    ...(job.historyResult ? { historyResult: job.historyResult } : {}),
+  };
 }
 
 export function getGenerationJob(id: string): GenerationJob | undefined {

@@ -8,7 +8,10 @@ import {
   collectPassageDraftPersonnelReferences,
   parseServicePassageDraftData,
 } from "@/lib/passage/draft-validation";
-import type { ServicePassageDraftData } from "@/lib/passage/draft-types";
+import {
+  toServicePassageDraftRequestData,
+  type ServicePassageDraftData,
+} from "@/lib/passage/draft-types";
 import { InputValidationError } from "@/lib/personnel/validation";
 
 const personnelId = "c2a85d5f-bb4e-4ab8-b301-c8393a3f6848";
@@ -57,6 +60,23 @@ test("preserva dados parciais e UUIDs do cadastro central", () => {
       personnelId,
     },
   ]);
+});
+
+test("remove snapshots do cliente para o servidor reconstruí-los pelo UUID", () => {
+  const data = makeDraftData();
+  const request = toServicePassageDraftRequestData(data);
+
+  assert.equal(request.generalData.auxiliaryName, "");
+  assert.equal("auxiliaryFullName" in request.generalData, false);
+  assert.equal("auxiliaryRank" in request.generalData, false);
+  assert.equal(request.fuelings.current.responsible, "");
+  assert.equal("responsibleFullName" in request.fuelings.current, false);
+  assert.equal("responsibleRank" in request.fuelings.current, false);
+  assert.equal(data.generalData.auxiliaryName, "FICTÍCIO AUXILIAR");
+  assert.equal(
+    data.fuelings.current.responsible,
+    "FICTÍCIO RESPONSÁVEL",
+  );
 });
 
 test("rejeita campos desconhecidos, caminhos locais e referências inválidas", () => {

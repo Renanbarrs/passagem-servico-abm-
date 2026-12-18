@@ -68,10 +68,10 @@ function NavigationContent({
   const isPassageActive =
     pathname.startsWith("/nova-passagem") || pathname === "/historico";
   const administrativeModules = [
-    hasPortalPermission(role, portalPermissions.personnel.manage)
+    hasPortalPermission(role, portalPermissions.personnel.read)
       ? { label: "Militares", href: "/administracao/militares" }
       : null,
-    hasPortalPermission(role, portalPermissions.accounts.manage)
+    hasPortalPermission(role, portalPermissions.accounts.read)
       ? { label: "Contas de acesso", href: "/administracao/contas" }
       : null,
   ].filter((module) => module !== null);

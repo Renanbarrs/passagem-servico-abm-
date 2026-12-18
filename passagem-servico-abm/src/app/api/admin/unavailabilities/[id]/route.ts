@@ -30,7 +30,9 @@ export async function PATCH(request: Request, context: RouteContext) {
       body.cancel === true
         ? { cancel: true as const }
         : parseUnavailabilityInput(body);
-    return Response.json({ data: await updateUnavailability(id, input) });
+    return Response.json({
+      data: await updateUnavailability(id, input, access),
+    });
   } catch (error) {
     return apiErrorResponse(error);
   }
